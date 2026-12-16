@@ -1,0 +1,222 @@
+# Architecture & Product Decisions
+
+**Project:** GreenCycle — Smart Waste Collection & Recycling Platform
+**Phase:** 00 — Requirement Analysis & Engineering Planning
+**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Version:** 1.1 (2026-12-17)
+
+This file records (1) accepted architecture decisions (ADRs) that bind implementation and (2) open product/engineering decisions (ODs) that require user confirmation before the phase that depends on them. References such as `AD-04`, `OD-01` in other documents resolve here.
+
+**Rules for changing decisions**
+- An accepted ADR may only be changed by adding a new ADR that supersedes it (never silently editing history); update affected docs and tests in the same change.
+- Resolve each OD before its gate phase by recording `Resolved: <date> — <outcome>` in §2 and updating affected contracts. Any deviation from the assignment or confirmed stack requires an ADR.
+- Planning references to Better Auth behavior are based on docs/source verification at planning time and **MUST be re-verified against the pinned version in Phase 03** (`ARCHITECTURE.md §6`, `DATABASE.md §2`). Any mismatch triggers a new ADR before feature work depends on it.
+
+---
+
+## 1. Architecture Decisions (Accepted for Planning)
+
+| ID | Decision | Status |
+|---|---|---|
+| AD-01 | npm workspaces monorepo (`apps/web`, `apps/api`, `packages/shared`) | Accepted |
+| AD-02 | Next.js renders UI/auth; Express owns domain API and is the only writer of domain collections | Accepted |
+| AD-03 | Better Auth in Next.js is sole identity authority; Express verifies short-lived EdDSA JWTs via JWKS | Accepted |
+| AD-04 | Admin/operator identity operations go through a secret-protected Next.js Internal Identity Bridge called by Express | Accepted |
+| AD-05 | Admin account is created only by an idempotent server-side bootstrap script; no HTTP bootstrap endpoint | Accepted |
+| AD-06 | Single shared MongoDB database with explicit collection ownership and naming | Accepted |
+| AD-07 | Better Auth MongoDB adapter ObjectId user IDs (24-hex strings) are the canonical ids across services | Accepted |
+| AD-08 | Money as integer minor units, weights in kg, server-authoritative fees with snapshots | Accepted |
+| AD-09 | Payment transaction status vocabulary is `PENDING`/`PAID`/`FAILED`; cancelled/expired attempts stored `FAILED` with reason | Accepted |
+| AD-10 | Two-step collection finalization: record collection → `COLLECTED`; confirm fee → `AWAITING_PAYMENT` | Accepted |
+| AD-11 | Stripe Checkout hosted session with server-derived amount; success redirect is display-only | Accepted |
+| AD-12 | Payment reconciliation via signed webhook + server-side verify endpoint, idempotent with partial unique indexes | Accepted |
+| AD-13 | Request transitions use atomic conditional updates; no multi-document transactions required | Accepted |
+| AD-14 | No Framer Motion/Motion dependency; use CSS/Tailwind transitions | Accepted |
+| AD-15 | Out of scope: WebSockets, queues/Redis, batch management, external recycling-center integration | Accepted |
+| AD-16 | Add `acceptedExamples: string[]` to WasteCategory and Admin category form | Accepted |
+| AD-17 | "Used" means referenced by any request regardless of status; delete blocked, deactivate offered | Accepted |
+| AD-18 | In-app notifications only (no email/SMS/push; no email verification/password reset/2FA) | Accepted |
+| AD-19 | Notifications are best-effort after the primary transition; no queue or transaction coupling | Accepted |
+| AD-20 | No API version prefix (`/api/...`) | Accepted |
+
+### AD-01 — npm workspaces monorepo
+- **Context:** Assignment requires Next.js frontend, Express backend with TypeScript, and shared validation/contracts; a single repository is submitted.
+- **Decision:** Use npm workspaces with `apps/web` (Next.js App Router, Tailwind, shadcn/ui, Better Auth), `apps/api` (Express, Mongoose, Stripe, ImgBB, Gemini), and `packages/shared` (framework-agnostic enums, constants, Zod schemas, DTO types). Root scripts orchestrate dev/build/lint/typecheck/test.
+- **Consequences:** Shared schemas stay in sync; no second package manager; `packages/shared` must contain no server-only code or secrets and must be importable by both Next.js and Node/Express builds. Avoids Nx/Turborepo overhead for this size.
+
+### AD-02 — Next.js for UI/auth, Express as the single domain API
+- **Context:** Better Auth has a documented Next.js integration; assignment also requires Node/Express and business logic separation.
+- **Decision:** Next.js owns pages, route handlers for `/api/auth/*`, `/api/internal/identity/*`, and UI/server-side public page reads via Express REST. Express owns all domain endpoints under `/api/*` and is the only writer of domain MongoDB collections. Next.js never reads/writes domain collections directly with Mongoose/MongoDB.
+- **Consequences:** Single authoritative business layer; browser talks to two origins (web for auth/page, API for data) with CORS allowlist; server components fetch public data through Express; slight extra network hop for server-rendered public data is acceptable.
+
+### AD-03 — Better Auth is the sole authentication authority; Express verifies JWTs via JWKS
+- **Context:** Requirement asks Better Auth + JWT with role restrictions; duplicating auth logic in Express is forbidden.
+- **Decision:** Better Auth runs in Next.js with MongoDB adapter, email/password, Google OAuth, admin plugin (`defaultRole: "customer"`), and JWT plugin (EdDSA, 15-minute expiry, issuer/audience = `BETTER_AUTH_URL`). Browser obtains JWTs from `/api/auth/token` and sends `Authorization: Bearer` to Express. Express verifies signature/claims via remote JWKS (`jose`) and then loads the user from DB for authoritative role/banned checks. Express never hashes/verifies passwords or manages sessions.
+- **Consequences:** No shared symmetric JWT secret between apps; key rotation via JWKS; JWKS network dependency (cached, fail closed); logout leaves outstanding JWT valid ≤15 min but DB role/ban checks still apply (`SECURITY.md §2.2`); Better Auth behavior must be re-verified in P03.
+
+### AD-04 — Internal Identity Bridge for identity mutations initiated by Admin/Profile flows
+- **Context:** Admin creates/updates/deactivates/deletes operators and users update profiles through Express-authorized endpoints, but Better Auth (the only password/user store) lives in Next.js. Letting the browser call Better Auth admin APIs directly would split admin UX across two APIs and skip domain guards.
+- **Decision:** Next.js exposes secret-protected `/api/internal/identity/*` routes called only by Express server-to-server using `x-internal-secret` (timing-safe compare, fail closed). Express authenticates/authorizes the original user and enforces domain guards (e.g., operator unused); bridge calls Better Auth trusted server APIs (`auth.api.createUser`) or tightly scoped Better Auth collection helpers for profile/deactivate/activate/delete. HTTP bridge allows creating only `operator` accounts; admin creation is in-process bootstrap only.
+- **Consequences:** Single admin API and consistent validation; requires shared secret and reachable web→API network path; bridge must be tightly restricted (`SECURITY.md §4`); partial failures handled by idempotent bridge actions and 502 mapping.
+
+### AD-05 — Admin bootstrap script, no public admin creation endpoint
+- **Context:** Assignment requires an Admin role; public admin signup would be an escalation hole. Seeding a password hash manually duplicates password handling.
+- **Decision:** `apps/web/scripts/bootstrap-admin.ts` uses `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` (optional phone) and Better Auth's trusted server-side `createUser` with `role:"admin"`, idempotent (does nothing if an admin already exists). Never exposed over HTTP. Operators are created only by Admins via the normal admin API.
+- **Consequences:** Deployment requires a one-time script run; credentials come from env/secrets and are not logged; re-running safely does nothing.
+
+### AD-06 — Shared MongoDB database with explicit ownership and naming
+- **Context:** Better Auth MongoDB adapter and domain collections must share user ids; multiple databases/engines add complexity without assignment need.
+- **Decision:** One MongoDB database (`MONGODB_URI` + `MONGODB_DB`) containing Better Auth collections (`user`, `session`, `account`, `verification`, `jwks` — singular, as created by the adapter) and domain collections (`wastecategories`, `serviceareas`, `recyclingcenters`, `collectionrequests`, `payments`, `stripewebhookevents`, `notifications` — explicit plural names in Mongoose). Ownership/write paths per `DATABASE.md`.
+- **Consequences:** No duplicate user data; references use user `_id`; migrations/index creation must respect adapter behavior; domain code never writes auth collections directly (except bridge helpers owned by web).
+
+### AD-07 — ObjectId user ids (24-hex strings) across services
+- **Context:** Better Auth MongoDB adapter defaults to ObjectId ids; JWT `sub` and domain references need a consistent type.
+- **Decision:** Canonical user id is Better Auth's ObjectId string (24 hex). Express validates JWT `sub` as 24-hex and casts references to `ObjectId` in domain schemas. Domain docs generated by Mongoose use ObjectId ids serialized as strings.
+- **Consequences:** Matches adapter defaults with no custom ID generation; invalid ids rejected as 400; must re-verify adapter id behavior in P03.
+
+### AD-08 — Integer minor units, kg weights, server-authoritative fee snapshots
+- **Context:** Floating-point money errors are common; assignment requires fee calculation, receipt/final amount, and snapshot integrity.
+- **Decision:** Store money as integer minor units (e.g., cents) in `*Minor` fields; weights in kilograms (number, ≤3 decimals). Fee math (`Math.round(weight × unitPricePerKgMinor)`) runs only in Express. Request creation snapshots category name, unit price, customer info, area name/city, and currency; collection/confirmation uses saved unit price; final fee frozen before `AWAITING_PAYMENT`.
+- **Consequences:** Frontend previews are display-only; currency single platform-wide (OD-03); tests pin rounding examples; historical request amounts immune to catalogue changes.
+
+### AD-09 — Payment transaction statuses are PENDING/PAID/FAILED
+- **Context:** Request-level payment state includes `UNPAID` (no attempt yet), but individual payment transactions always originate as an attempt. Cancelled-by-user/expired checkout sessions need a stored outcome.
+- **Decision:** `payments.status` ∈ `{PENDING, PAID, FAILED}`; `UNPAID` is never stored on a transaction. Cancelled/expired/superseded sessions are stored `FAILED` with descriptive `failureReason`. Request-level `paymentStatus` remains `UNPAID/PENDING/PAID/FAILED`.
+- **Consequences:** Simpler payment history; UI maps `FAILED` + reason for display; no separate CANCELLED/EXPIRED statuses.
+
+### AD-10 — Two-step collection and fee confirmation
+- **Context:** Assignment text for Step 5 says status becomes `AWAITING_PAYMENT` after collection in one place and after the operator confirms the final amount in another (GAP-05).
+- **Decision:** Recording collection (actual weights per item) sets status `COLLECTED` and saves actual item fees plus a computed draft `finalFeeMinor`. A separate operator action "Confirm Final Fee" recomputes/freezes `finalFeeMinor` and sets `AWAITING_PAYMENT`, which notifies the customer to pay. Payment is possible only in `AWAITING_PAYMENT`.
+- **Consequences:** Matches both statements and prevents charging before the operator confirms final weights; adds one state/endpoint/UI confirmation; amount immutable after confirmation.
+
+### AD-11 — Stripe Checkout hosted session; amount derived from DB
+- **Context:** Assignment requires Stripe payment; PCI scope and server authority must be preserved.
+- **Decision:** Server creates a Stripe Checkout Session (`mode=payment`, single line item) with amount/currency taken solely from the stored `finalFeeMinor`/currency; redirects customer to hosted Checkout. Success/cancel URLs only route back to the detail page with `session_id`; frontend calls `POST /api/payments/verify`, which retrieves the session/PaymentIntent from Stripe server-side. Client-submitted amounts/status are never accepted.
+- **Consequences:** No card data touches GreenCycle; requires public API webhook endpoint and server-side verification; success page must not show "paid" until API confirms.
+
+### AD-12 — Idempotent reconciliation with webhook, verify endpoint, and partial unique indexes
+- **Context:** Webhooks can arrive out of order, duplicate, be delayed, or fail; customers may abandon/retry payments; concurrent verify/webhook can race.
+- **Decision:** Use both a signature-verified webhook (event dedupe via unique `stripewebhookevents.eventId`) and the owner-scoped verify endpoint as reconciliation triggers. Reconcile functions are conditional/idempotent. Partial unique indexes enforce at most one `PENDING` and one `PAID` payment per request; request transition uses an atomic filter on `AWAITING_PAYMENT` + `paymentStatus != PAID`. Duplicate paid attempts are anomalies, never overwritten; no refund automation.
+- **Consequences:** Works on standalone MongoDB without multi-document transactions; requires careful tests for concurrency and crash ordering; manual refunds outside system.
+
+### AD-13 — Atomic conditional updates for state transitions
+- **Context:** Concurrent actor actions (e.g., cancel vs approve, payment vs reject) must not leave inconsistent state; MongoDB may be standalone without transactions in local dev.
+- **Decision:** Every request transition is a single-document conditional `findOneAndUpdate` filtered by `_id`, expected current status, and (for operator actions) `operatorId`; on no-match return 409 `INVALID_STATE` (or 403/404 per ownership flow). Append `statusHistory` via the same update. Cross-document steps (notification, payment attempt/request update) are ordered and retry-safe rather than transaction-dependent.
+- **Consequences:** Safe on replica set or standalone; services must be designed carefully around multi-document payment reconcile ordering (`WORKFLOW.md §6`); no long-lived locks.
+
+### AD-14 — No Framer Motion/Motion dependency
+- **Context:** Assignment stack lists Framer Motion as optional; user confirmed Tailwind + shadcn/ui.
+- **Decision:** Use CSS/Tailwind transitions (hover/fade) and shadcn/ui defaults; do not install Motion/Framer Motion. Subtle animations only.
+- **Consequences:** Fewer dependencies/bundle size; no complex animation features; remains compliant with optional stack.
+
+### AD-15 — Explicit non-goals (no real-time, queues, batch management, external recycling integration)
+- **Context:** Assignment excludes features that add infrastructure complexity; task says avoid overengineering.
+- **Decision:** No WebSockets, SSE, background queues/workers, Redis, batch pickup management, transportation routing, or external recycling-center API integration. Notifications are fetched via REST on load/actions (and optional simple refresh interval); payments reconcile only via webhook/verify.
+- **Consequences:** Simpler deployment; status changes require reload/navigation/refetch; expired session cleanup is lazy on next checkout/verify; no message broker.
+
+### AD-16 — `acceptedExamples` on waste categories
+- **Context:** Public categories page must show "Examples of accepted waste", while Admin category requirements omit such a field (GAP-01).
+- **Decision:** Add `acceptedExamples: string[]` (1–20 strings, each 1–80 chars) as a required category/admin-form field displayed on the public categories page. It is stored on the category (and updated with it); requests snapshot only category name and unit price, not `acceptedExamples`.
+- **Consequences:** Slight extension beyond listed admin fields, necessary to satisfy mandatory public page content; existing docs/tests/forms include it.
+
+### AD-17 — "Used" means referenced by any request; delete blocked, deactivate offered
+- **Context:** Assignment says categories already used in collection records must not be deleted, only deactivated; "used" is ambiguous (GAP-14), and same delete-guard pattern is applied to areas, recycling centers, operators.
+- **Decision:** "Used" = referenced by **any** collection request document regardless of status (including rejected/cancelled/requested), and for recycling centers by processed item recycling records; operators by `operatorId`. Deleting referenced entities returns 409 `*_IN_USE` (or `OPERATOR_IN_USE`); UI suggests deactivation instead. Operators/centers/categories/areas referenced indirectly by historical snapshots remain protected.
+- **Consequences:** Maximum historical integrity; slightly stricter deletion than "has actual collection records" only; matches audit/report snapshots.
+
+### AD-18 — In-app notifications only; no email/reset infrastructure
+- **Context:** Assignment requires in-app notifications with unread handling; stack has no email provider. Password reset/email verification are not listed requirements.
+- **Decision:** Notifications are stored in `notifications` and accessed via REST with unread count/mark read/mark all read; no email/SMS/push, no email verification, no password reset, no 2FA. Operators receive temporary passwords out-of-band from Admin.
+- **Consequences:** Less infrastructure and scope; users cannot self-recover passwords; documented as accepted scope limits (`SECURITY.md §11`).
+
+### AD-19 — Best-effort notifications after primary transition
+- **Context:** Notification failure should not undo a collection/payment/recycling transition, and standalone MongoDB lacks multi-doc transactions.
+- **Decision:** Create notifications after the authoritative DB mutation succeeds, in a try/catch (log failure, do not rollback or fail the business action). Admin recipient lookup is done at notification time (active admins); missing recipients skipped.
+- **Consequences:** At-least-zero delivery for notifications in rare failure cases; business state remains consistent; notification tests use mocked/real DB creation after transition.
+
+### AD-20 — No API version prefix
+- **Context:** Single deployed frontend and backend in one submission; versioned URLs add ceremony without benefit.
+- **Decision:** Express routes are mounted at `/api/...` (e.g., `/api/customer/requests`), no `/v1` prefix. Contract changes are handled by updating docs/code together.
+- **Consequences:** Simpler frontend config and tests; future breaking changes would require adding versioning via a new ADR.
+
+---
+
+## 2. Product & Engineering Decisions (OD-01..OD-12)
+
+**Status (2026-12-17):** OD-01, OD-02, OD-04, OD-05, OD-06, OD-07, OD-08, OD-09, OD-10, OD-11 and OD-12 are **Resolved** by user review on 2026-12-17. **OD-03 remains Open** — the user deferred finalizing USD and asked for verification of payment-provider availability for a Bangladesh-based business and the currency/provider implications; verified findings and options are in §2.2. Design contracts in the other planning documents reflect every resolved decision (including the OD-04 and OD-05 revisions).
+
+### 2.1 Resolved decisions (2026-12-17)
+
+> **OD-01 — Resolved (2026-12-17):** Accepted proposed default — minimal Admin CRUD for recycling centers (`/admin/recycling-centers`, `recyclingcenters` collection, endpoints #41–45) so Operators can select an active center. Contracts unchanged; phases affected: P07 (center CRUD), P13 (center selection/usage).
+
+> **OD-02 — Resolved (2026-12-17):** Accepted proposed default — short static `/about`, `/privacy-policy`, and `/terms` pages with clearly standard/placeholder platform and legal text (no fabricated claims), linked in navbar/footer; content may be replaced later. Contracts unchanged; phase affected: P06.
+
+> **OD-04 — Resolved (2026-12-17):** **Modified default** — Email/password registration still requires `phone`. Google-created accounts may omit `phone` at sign-up, but Customers must complete a valid phone number in their profile before submitting a pickup request: `/dashboard/profile` prompts completion; `/dashboard/request-pickup` checks the profile and blocks the form with a prompt/link to `/dashboard/profile`; Express rejects `POST /api/customer/requests` while authoritative `user.phone` is missing/invalid with **400 `VALIDATION_ERROR`** (`details: [{ path: "profile.phone", message: "Complete your phone number in your profile before submitting a pickup request" }]`). Rationale: Google OAuth is not guaranteed to return a phone, while Operators need a contact phone for pickup. Docs updated: SRS SR-AUTH-02/SR-CUST-02/SR-CUST-07/BR-02, WORKFLOW T1, API #14, DATABASE §2.2/§3.6, ARCHITECTURE §6/§10.1, SECURITY §2.1/§2.3/§3.2, PRD FR-CUST-02/GAP-07/BR-13/assumptions, ROADMAP P03/P05/P08. Phases affected: P03, P05, P08.
+
+> **OD-05 — Resolved (2026-12-17):** **Modified default** — Customer cancel (own request) and Admin cancel are allowed only in `{REQUESTED, APPROVED, SCHEDULED}`. Admin reject is allowed only in `{REQUESTED}`; reject attempts in `APPROVED`, `SCHEDULED`, or any later status return 409 `INVALID_STATE` (after approval, Admin cancels instead). Because no Operator is assigned in `REQUESTED`, rejection notifies the Customer (`REQUEST_REJECTED`) and no operator notification applies. Rationale: user decision; restricts rejection to the pre-assignment review stage while preserving pre-collection cancellation. Docs updated: WORKFLOW §1/§2.1/§3/§3.1/§4/§8, SRS SR-ADM-05/BR-07, API #17/#57/#59, PRD FR-ADM-08/FR-ADM-11/GAP-11/BR-05, ARCHITECTURE §5, SECURITY §3.2, ROADMAP P10, AGENTS §6. Phase affected: P10.
+
+> **OD-06 — Resolved (2026-12-17):** Accepted proposed default — dashboard card and chart definitions exactly as specified in `WORKFLOW.md §9`: pending = statuses `{REQUESTED, APPROVED}`; scheduled = `SCHEDULED`; completed = `COMPLETED`; operator new assigned = `APPROVED`; operator collected = `{COLLECTED, AWAITING_PAYMENT, PAID, COMPLETED}`; admin/customer revenue = Σ PAID payments; monthly series = last 12 UTC months zero-filled. Contracts unchanged; phase affected: P15.
+
+> **OD-07 — Resolved (2026-12-17):** Accepted proposed default — pickup time slots `MORNING_09_12` (9:00 AM–12:00 PM), `AFTERNOON_12_15` (12:00–3:00 PM), `EVENING_15_18` (3:00–6:00 PM) as a shared fixed enum. Contracts unchanged; phases affected: P08, P11.
+
+> **OD-08 — Resolved (2026-12-17):** Accepted proposed default — first schedule allowed in `APPROVED` (→ `SCHEDULED`); reschedule allowed in `SCHEDULED` (date ≥ today, valid slot, replaces schedule, status unchanged, history note, notifies customer); no scheduling after collection. Contracts unchanged; phase affected: P11.
+
+> **OD-09 — Resolved (2026-12-17):** Accepted proposed default — shared profile page for all roles: `/dashboard/profile` (customer layout), `/operator/profile`, `/admin/profile`; users view/edit own `name`, `phone`, `image` via `/api/profile`; no role/email/password editing. Contracts unchanged; phases affected: P05, P06.
+
+> **OD-10 — Resolved (2026-12-17):** Accepted proposed default — AI assistant is Customer-only: `POST /api/ai/chat` requires role `customer`; chat UI at `/dashboard/ai-assistant` under customer layout. Contracts unchanged; phase affected: P14.
+
+> **OD-11 — Resolved (2026-12-17):** Accepted proposed default — partial recycling processing allowed: `POST /api/operator/requests/:id/recycling` may process one or more items while request is `PAID`; unsubmitted items remain `PENDING`; completion requires every item `PROCESSED`. Contracts unchanged; phase affected: P13.
+
+> **OD-12 — Resolved (2026-12-17):** Accepted proposed default — deploy web on Vercel, API on Render/Railway, MongoDB Atlas, with managed Stripe, ImgBB, and Google AI Studio Gemini credentials; URLs via provider defaults (live Stripe subject to OD-03). Contracts unchanged; phase affected: P16.
+
+### 2.2 Open Decision — OD-03: Payment provider viability & platform currency
+
+| ID | Decision | Status | Affected docs | Gate |
+|---|---|---|---|---|
+| OD-03 | Payment-provider availability for a Bangladesh-based business and the platform currency | **Open — deferred (2026-12-17).** User instructed: do not finalize USD; verify payment-provider availability for a Bangladesh-based business and clarify currency/provider implications. | SRS §3.6, WORKFLOW §5–§6, API §1.5/§5, DATABASE §1/§3.6–3.7, ARCHITECTURE §10.1, SECURITY §5/§9, PRD GAP-10/GAP-15/assumptions, ROADMAP P12/P16 | P12 (checkout implementation) and P16 (live deployment); P01/P02 must not hardcode/default a currency |
+
+**Verified findings (2026-12-17; public Stripe documentation):**
+
+- **Bangladesh is not a supported Stripe account country.** Stripe's global availability page (https://stripe.com/global) lists the countries/regions where Stripe is currently supported (including "Extended network" and "Preview" entries); Bangladesh is not listed. A business registered in Bangladesh cannot open a standard Stripe merchant account in Bangladesh.
+- **Connect cross-border payouts is not a substitute.** Stripe's payouts documentation (https://docs.stripe.com/payouts) states Bangladesh bank accounts are "only available for Connect cross-border payouts accounts". That feature lets platforms in supported regions pay out to connected accounts; it is not a merchant account for a Bangladesh-based business accepting payments. GreenCycle also has no multi-party marketplace/seller model.
+- **Stripe Atlas is a possible route to a supported-country entity, not a Bangladesh account.** Stripe's Atlas pages (https://stripe.com/atlas, https://docs.stripe.com/atlas/signup) state founders can apply from anywhere in the world to form a US (Delaware) company (no US citizenship/residency required), with paid incorporation and ongoing US tax/registered-agent/compliance obligations; approval for Stripe payments is not guaranteed and restricted-business checks apply. The Stripe account would belong to the supported-country entity (e.g., account country US), not to a Bangladesh entity.
+- **Currency support.**
+  - **BDT (Bangladeshi taka):** Stripe's Supported currencies page (https://docs.stripe.com/currencies) lists BDT among supported presentment currencies (two-decimal; minor unit paisa), and its per-country presentment table included `bdt` for every listed supported account country (including US) when retrieved on 2026-12-17. A supported-country Stripe account can therefore present/charge in BDT; this does **not** create a Bangladesh merchant account or BDT settlement to a Bangladesh bank. By default Stripe converts BDT charges into the account's settlement currency (e.g., USD); charge minimums/limits and account eligibility must be verified in Stripe docs/dashboard before enabling.
+  - **USD:** supported as presentment and settlement currency for a US account; simplest and matches the account's settlement currency.
+- **Bottom line:** keeping the assignment-mandated Stripe integration requires a Stripe-supported-country business entity/account. The platform currency can be finalized only together with that choice. Live Stripe deployment is blocked for a Bangladesh-registered business until OD-03 is resolved, and P12 payment implementation (test or live) is gated by this decision. Unit tests with mocked Stripe are unaffected.
+
+**Options for user decision:**
+
+| Option | What it means | Currency implications | Code/contract impact |
+|---|---|---|---|
+| **A. Stripe via a supported-country entity** (e.g., US company via Stripe Atlas or an existing non-Bangladesh entity) — only path that keeps Stripe | Apply for a supported-country entity + Stripe account (approval, cost, and US tax/filing obligations apply) | Choose **USD** (simplest; US account settlement; customers may incur card issuer FX/cross-border fees) or **BDT presentment** (local prices; Stripe converts BDT→settlement currency with FX; verify BDT minimum/eligibility). Still one platform currency via env `STRIPE_CURRENCY`, no hardcoded default | None to the API/DB contract (currency is an env-provided snapshot); set `STRIPE_CURRENCY` after decision; all amounts remain integer minor units |
+| **B. Bangladesh-registered business + local provider** (e.g., SSLCOMMERZ/bKash/Nagad/aamarPay/ShurjoPay — to be evaluated) | Opens a local BDT merchant account, but **drops the assignment-mandated Stripe integration** unless the instructor approves the substitution in writing | Likely BDT; same minor-unit model | High: requires a new ADR; rewrite `WORKFLOW §6`, `API #20–22`, `DATABASE §5`, `SECURITY §5`, `ARCHITECTURE §10.1`, payment UI/flows and tests |
+| **C. Stripe test mode only for the assignment demo** (test account tied to a supported-country entity, e.g., provided by team/instructor/Atlas) | Demonstrates the Stripe integration for grading only; does not give a Bangladesh business live payment acceptance | Test-mode USD or BDT presentment | None; document the limitation in README/submission |
+
+**Decision needed from user:** (1) provider/entity path (A, B, or C/other), and (2) platform currency if A or C (`usd` or `bdt` presentment). No currency default is finalized or hardcoded in code, seed data, or contracts while OD-03 remains open.
+
+---
+
+## 3. Planning Verification Notes (Better Auth)
+
+Recorded from reviewing Better Auth documentation/source during planning; **not** a substitute for Phase 03 verification against the pinned version:
+
+1. MongoDB adapter (`mongodbAdapter`) defaults to ObjectId ids and model-named collections (`user`, `session`, `account`, `verification`); JWT plugin adds `jwks`. Database name comes from the Mongo client connection (`MONGODB_DB`); do not configure a different `modelName` that would split naming.
+2. The admin plugin adds `role`, `banned`, `banReason`, `banExpires` to `user` (inputs not accepted from clients) and `impersonatedBy` to `session`. Default public role is configured via `admin({ defaultRole: "customer" })`; ensure no client can set role at signup.
+3. The JWT plugin exposes `/api/auth/token` and `/api/auth/jwks`; configured with EdDSA signing, issuer/audience = `BETTER_AUTH_URL`, 15-minute expiration. The `sub` claim is the user id; `definePayload` adds safe display claims but authorization uses DB-loaded role.
+4. `auth.api.createUser` called server-side without request headers runs in trusted mode; it hashes the password, enforces email uniqueness, and applies the role field. This is the basis for operator creation via the bridge and admin creation in bootstrap.
+5. `phone` is not a built-in Better Auth user field in the reviewed version; it is planned as a `user.additionalFields.phone` (`required: false`, `input: true`). Re-verify how `additionalFields` are passed by sign-up, Google OAuth, and `createUser` in the pinned version; adapt the bridge/bootstrap/profile flow if the API shape differs.
+6. `account.accountLinking` defaults and Google email verification behavior must be verified so unverified provider emails cannot take over an existing account. If defaults are unsafe, configure stricter linking (requires ADR/security update).
+7. Passing the Mongo client to the adapter enables transactions on replica sets; our design does not require them (AD-13). Keep the adapter configuration consistent across web and scripts.
+
+If any verified fact differs, document the deviation here and in the affected docs before implementing dependent features.
+
+---
+
+## 4. Decision Log Format (for future updates)
+
+When resolving an OD, replace the row status with:
+
+> **OD-XX — Resolved (YYYY-MM-DD):** chosen option, short rationale, docs/contracts updated, phase affected.
+
+When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Context / Decision / Consequences, and mark any superseded ADR as `Superseded by AD-XX`.

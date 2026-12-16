@@ -1,0 +1,28 @@
+{
+  "name": "greencycle",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/web",
+    "apps/api",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n web,api -c green,cyan \"npm run dev:web\" \"npm run dev:api\"",
+    "dev:web": "npm --workspace=@greencycle/web run dev",
+    "dev:api": "npm --workspace=@greencycle/api run dev",
+    "build": "npm --workspace=@greencycle/shared run build && npm --workspace=@greencycle/api run build && npm --workspace=@greencycle/web run build",
+    "lint": "npm --workspace=@greencycle/shared run lint && npm --workspace=@greencycle/api run lint && npm --workspace=@greencycle/web run lint",
+    "typecheck": "npm --workspace=@greencycle/shared run typecheck && npm --workspace=@greencycle/api run typecheck && npm --workspace=@greencycle/web run typecheck",
+    "test": "npm --workspace=@greencycle/shared run test && npm --workspace=@greencycle/api run test && npm --workspace=@greencycle/web run test"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "eslint": "^9.21.0",
+    "prettier": "^3.5.3",
+    "typescript": "^5.8.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
