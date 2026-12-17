@@ -7,14 +7,19 @@ import {
   approveAdminRequest,
   cancelAdminRequest,
   cancelCustomerRequest,
+  confirmOperatorFee,
   createRequestForCustomer,
   getAdminRequestById,
   getCustomerRequestById,
+  getOperatorRequestById,
   listAdminRequests,
   listCustomerRequests,
+  listOperatorRequests,
   parseBoundedSearch,
   reassignAdminRequest,
+  recordOperatorCollection,
   rejectAdminRequest,
+  scheduleOperatorRequest,
 } from "./requests.service.js";
 
 const CUSTOMER_SORT_FIELDS = ["createdAt", "status", "pickup.preferredDate"] as const;
@@ -117,6 +122,52 @@ export function createRequestsRouter(auth: AppAuth): Router {
   router.post("/api/admin/requests/:id/cancel", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
     try {
       const doc = await cancelAdminRequest({ adminId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  // Operator requests (assigned only)
+  router.get("/api/operator/requests", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const q = req.query as Record<string, unknown>;
+      const { page, limit } = parsePagination(q, 50);
+      const search = parseBoundedSearch(q.search);
+      const status = q.status == null || q.status === "" ? undefined : String(q.status);
+      if (status && !REQUEST_STATUSES.includes(status as (typeof REQUEST_STATUSES)[number])) {
+        throw new AppError(400, "VALIDATION_ERROR", "Invalid status filter");
+      }
+      const sort = parseSort(q, ADMIN_SORT_FIELDS, "createdAt", "desc");
+      const sortBy = Object.keys(sort)[0] ?? "createdAt";
+      const sortOrder = sort[sortBy] === 1 ? "asc" : "desc";
+      const result = await listOperatorRequests({ operatorId: req.auth!.userId, page, limit, search, status, sortBy, sortOrder });
+      sendSuccess(res, result.items, 200, result.meta);
+    } catch (err) { next(err); }
+  });
+
+  router.get("/api/operator/requests/:id", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const doc = await getOperatorRequestById({ operatorId: req.auth!.userId, requestId: String(req.params.id) });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/operator/requests/:id/schedule", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const doc = await scheduleOperatorRequest({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/operator/requests/:id/collection", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const doc = await recordOperatorCollection({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/operator/requests/:id/confirm-fee", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const doc = await confirmOperatorFee({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
       sendSuccess(res, doc);
     } catch (err) { next(err); }
   });

@@ -237,3 +237,11 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 - **Request estimate fee rule (Stage 7):** customer request `estimatedWeightKg` is normalized to **2 decimal places** (kg) on the server; each item estimated fee is computed as `Math.round(normalizedEstimatedWeightKg * unitPricePerKgMinor)` (one rounding per item, integer BDT poisha); request `estimatedFeeMinor` is the sum of those integer item fees. The client review step shows a **preliminary** estimate only (display, same formula) and the saved server estimate is shown after submit/detail.
 - **Upload purpose:** request waste item images use the existing shared `UPLOAD_PURPOSES` value `waste-image` (exact value) via `POST /api/uploads/image`.
 - **Notifications:** Stage 7 creates best-effort in-app `NEW_REQUEST` notifications for active admins (read-only Better Auth `user` collection lookup: `role: "admin", banned: { $ne: true }`, projection `{ _id: 1 }`, no writes) and `REQUEST_CANCELLED` notifications for active admins plus assigned operator when present. Notification failures are logged and do not fail the primary request mutation.
+
+---
+
+## 6. Stage 9 Implementation Notes (2026-12-17)
+
+- **Collection actual weights (Stage 9):** operator-recorded `actualWeightKg` is normalized to **2 decimal places** (kg) on the server; max **500 kg per item** (also <= global weight limit). `collectedAt` must be today or earlier (UTC date compare) and cannot be in the future.
+- **Fee calculation (collection/confirm-fee):** per item `actualFeeMinor = Math.round(actualWeightKg * unitPricePerKgMinor)` (one rounding per item, integer BDT poisha), `finalFeeMinor` is the sum of item integer fees. Confirm-fee (T8) recomputes server-side from saved actual weights and saved unit prices.
+- **Proof upload purpose:** collection proof images use existing shared `UPLOAD_PURPOSES` value **`"collection-proof"`** (exact value) via `POST /api/uploads/image`.

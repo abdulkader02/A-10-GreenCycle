@@ -25,6 +25,7 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   ],
   operator: [
     { href: "/operator/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/operator/requests", label: "Assigned Requests", icon: "requests" },
     { href: "/operator/notifications", label: "Notifications", icon: "notifications" },
     { href: "/operator/profile", label: "Profile", icon: "profile" },
   ],

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import mongoose from "mongoose";
-import { DATE_ONLY_REGEX, LIMITS, OBJECT_ID_REGEX, TIME_SLOTS, createCollectionRequestSchema, type TimeSlot } from "@greencycle/shared";
+import { DATE_ONLY_REGEX, LIMITS, OBJECT_ID_REGEX, TIME_SLOTS, createCollectionRequestSchema, recordCollectionSchema, schedulePickupSchema, type TimeSlot } from "@greencycle/shared";
 import { AppError } from "../../lib/errors.js";
 import { WasteCategory } from "../../models/WasteCategory.js";
 import { ServiceArea } from "../../models/ServiceArea.js";
@@ -88,7 +88,7 @@ export async function findAdminRecipientIds(): Promise<mongoose.Types.ObjectId[]
   return admins.map((a) => a._id);
 }
 
-async function notifyBestEffort(docs: Array<{ recipientId: mongoose.Types.ObjectId; type: "NEW_REQUEST" | "REQUEST_CANCELLED" | "REQUEST_APPROVED" | "REQUEST_REJECTED" | "OPERATOR_ASSIGNED" | "REQUEST_REASSIGNED"; title: string; message: string; requestId?: mongoose.Types.ObjectId | null }>) {
+async function notifyBestEffort(docs: Array<{ recipientId: mongoose.Types.ObjectId; type: "NEW_REQUEST" | "REQUEST_CANCELLED" | "REQUEST_APPROVED" | "REQUEST_REJECTED" | "OPERATOR_ASSIGNED" | "REQUEST_REASSIGNED" | "PICKUP_SCHEDULED" | "WASTE_COLLECTED" | "PAYMENT_DUE"; title: string; message: string; requestId?: mongoose.Types.ObjectId | null }>) {
   if (docs.length === 0) return;
   try {
     await Notification.insertMany(docs.map((d) => ({ ...d, isRead: false, readAt: null })));
@@ -473,3 +473,203 @@ export async function cancelAdminRequest(input: { adminId: string; requestId: st
 }
 
 export { parseBoundedSearch };
+
+function toDateOnlyUtc(value: string): Date {
+  return new Date(`${value}T00:00:00.000Z`);
+}
+function isFutureDateOnly(value: string): boolean {
+  return value > todayUtcDateOnly();
+}
+
+export async function listOperatorRequests(input: { operatorId: string; page: number; limit: number; search?: string; status?: string; sortBy: string; sortOrder: "asc" | "desc" }) {
+  const filter: Record<string, unknown> = { operatorId: new mongoose.Types.ObjectId(input.operatorId) };
+  if (input.status) filter.status = input.status;
+  if (input.search) {
+    const rx = new RegExp(escapeSearchRegex(input.search), "i");
+    filter.$or = [{ requestNumber: rx }, { "customer.name": rx }, { "pickup.areaName": rx }];
+  }
+  const skip = (input.page - 1) * input.limit;
+  const sort: Record<string, 1 | -1> = { [input.sortBy]: input.sortOrder === "asc" ? 1 : -1 };
+  const [items, total] = await Promise.all([
+    CollectionRequest.find(filter).sort(sort).skip(skip).limit(input.limit).lean(),
+    CollectionRequest.countDocuments(filter),
+  ]);
+  return { items, meta: { page: input.page, limit: input.limit, total, totalPages: total === 0 ? 0 : Math.max(1, Math.ceil(total / input.limit)) } };
+}
+
+export async function getOperatorRequestById(input: { operatorId: string; requestId: string }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const doc = await CollectionRequest.findById(requestId).lean();
+  if (!doc) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (String(doc.operatorId ?? "") !== input.operatorId) throw new AppError(404, "NOT_FOUND", "Request not found");
+  return doc;
+}
+
+export async function scheduleOperatorRequest(input: { operatorId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const parsed = schedulePickupSchema.safeParse(input.body);
+  if (!parsed.success) throw new AppError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid schedule data");
+  const { scheduledDate, timeSlot } = parsed.data;
+  if (isPastDateOnly(scheduledDate)) throw new AppError(400, "VALIDATION_ERROR", "Scheduled date cannot be in the past");
+  parseTimeSlot(timeSlot);
+
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (String(existing.operatorId ?? "") !== input.operatorId) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (existing.status !== "APPROVED" && existing.status !== "SCHEDULED") {
+    throw new AppError(409, "INVALID_STATE", "Request cannot be scheduled in its current status");
+  }
+
+  const now = new Date();
+  const isReschedule = existing.status === "SCHEDULED";
+  // Reschedule only while SCHEDULED; notify each time.
+  const nextStatus = isReschedule ? "SCHEDULED" : "SCHEDULED";
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, operatorId: new mongoose.Types.ObjectId(input.operatorId), status: existing.status },
+    {
+      $set: {
+        status: nextStatus,
+        schedule: { date: toDateOnlyUtc(scheduledDate), timeSlot, confirmedAt: now, confirmedBy: new mongoose.Types.ObjectId(input.operatorId) },
+      },
+      $push: { statusHistory: { status: "SCHEDULED", at: now, by: new mongoose.Types.ObjectId(input.operatorId), byRole: "operator", note: isReschedule ? "Pickup rescheduled" : "Pickup scheduled" } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Request cannot be scheduled in its current status");
+
+  await notifyBestEffort([{ recipientId: updated.customerId as mongoose.Types.ObjectId, type: "PICKUP_SCHEDULED", title: "Pickup scheduled", message: `Your request ${updated.requestNumber} pickup was ${isReschedule ? "rescheduled" : "scheduled"}.`, requestId: updated._id as mongoose.Types.ObjectId }]);
+  return updated;
+}
+
+export async function recordOperatorCollection(input: { operatorId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const parsed = recordCollectionSchema.safeParse(input.body);
+  if (!parsed.success) throw new AppError(400, "VALIDATION_ERROR", parsed.error.issues[0]?.message ?? "Invalid collection data");
+  const body = parsed.data;
+
+  // collectedAt must be today or earlier only
+  if (isFutureDateOnly(body.collectedAt)) throw new AppError(400, "VALIDATION_ERROR", "Collected date cannot be in the future");
+
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (String(existing.operatorId ?? "") !== input.operatorId) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (existing.status !== "SCHEDULED") throw new AppError(409, "INVALID_STATE", "Collection can only be recorded for scheduled requests");
+
+  const requestItems = (existing.items ?? []) as Array<{ _id: mongoose.Types.ObjectId; unitPricePerKgMinor: number; actualWeightKg?: number; actualFeeMinor?: number }>;
+  const seen = new Set<string>();
+  const actualByItemId = new Map<string, number>();
+  for (const item of body.items) {
+    if (seen.has(item.itemId)) throw new AppError(400, "VALIDATION_ERROR", "Duplicate itemId in collection items");
+    seen.add(item.itemId);
+    // Weight to 2 decimals, max 500 kg per item.
+    if (!Number.isFinite(item.actualWeightKg) || item.actualWeightKg <= 0 || item.actualWeightKg > 500) {
+      throw new AppError(400, "VALIDATION_ERROR", "Actual weight must be greater than 0 and at most 500 kg");
+    }
+    const rounded = Math.round(item.actualWeightKg * 100) / 100;
+    if (Math.abs(rounded - item.actualWeightKg) > 1e-9) {
+      throw new AppError(400, "VALIDATION_ERROR", "Actual weight must have at most 2 decimal places");
+    }
+    actualByItemId.set(item.itemId, rounded);
+  }
+
+  // Ensure all request items are present exactly once and no unknown itemIds
+  if (actualByItemId.size !== requestItems.length) {
+    throw new AppError(400, "VALIDATION_ERROR", "All request items must be included exactly once");
+  }
+  for (const reqItem of requestItems) {
+    const id = String(reqItem._id);
+    if (!actualByItemId.has(id)) throw new AppError(400, "VALIDATION_ERROR", "Collection items must match request items");
+  }
+  for (const itemId of actualByItemId.keys()) {
+    if (!requestItems.some((ri) => String(ri._id) === itemId)) {
+      throw new AppError(400, "VALIDATION_ERROR", "Unknown itemId in collection items");
+    }
+  }
+
+  let actualWeightKgTotal = 0;
+  let finalFeeMinor = 0;
+  for (const ri of requestItems) {
+    const id = String(ri._id);
+    const actualWeightKg = actualByItemId.get(id)!;
+    const actualFeeMinor = Math.round(actualWeightKg * ri.unitPricePerKgMinor); // one Math.round per item
+    actualWeightKgTotal = Math.round((actualWeightKgTotal + actualWeightKg) * 100) / 100;
+    finalFeeMinor += actualFeeMinor; // sum integers
+  }
+
+  const original = (existing.items ?? []) as Array<Record<string, unknown> & { _id: mongoose.Types.ObjectId; unitPricePerKgMinor: number }>;
+  const mergedItems = original.map((it) => {
+    const id = String(it._id);
+    const actualWeightKg = actualByItemId.get(id)!;
+    const actualFeeMinor = Math.round(actualWeightKg * Number(it.unitPricePerKgMinor));
+    return { ...it, actualWeightKg, actualFeeMinor };
+  });
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, operatorId: new mongoose.Types.ObjectId(input.operatorId), status: "SCHEDULED" },
+    {
+      $set: {
+        status: "COLLECTED",
+        items: mergedItems,
+        actualWeightKg: actualWeightKgTotal,
+        finalFeeMinor, // draft final fee
+        collection: {
+          collectedAt: toDateOnlyUtc(body.collectedAt),
+          ...(body.notes ? { notes: body.notes } : {}),
+          ...(body.proofImageUrl ? { proofImageUrl: body.proofImageUrl } : {}),
+          ...(body.proofImageId ? { proofImageId: body.proofImageId } : {}),
+          recordedAt: now,
+          recordedBy: new mongoose.Types.ObjectId(input.operatorId),
+        },
+      },
+      $push: { statusHistory: { status: "COLLECTED", at: now, by: new mongoose.Types.ObjectId(input.operatorId), byRole: "operator", note: "Collection recorded" } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Collection could not be recorded");
+
+  await notifyBestEffort([{ recipientId: updated.customerId as mongoose.Types.ObjectId, type: "WASTE_COLLECTED", title: "Waste collected", message: `Waste for request ${updated.requestNumber} was collected.`, requestId: updated._id as mongoose.Types.ObjectId }]);
+  return updated;
+}
+
+export async function confirmOperatorFee(input: { operatorId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  if (input.body && typeof input.body === "object" && !Array.isArray(input.body) && Object.keys(input.body as Record<string, unknown>).length > 0) {
+    throw new AppError(400, "VALIDATION_ERROR", "Request body must be an empty object");
+  }
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (String(existing.operatorId ?? "") !== input.operatorId) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (existing.status !== "COLLECTED") throw new AppError(409, "INVALID_STATE", "Fee can only be confirmed for collected requests");
+
+  // Recompute fee server-side from saved actual weights/unit prices.
+  const items = (existing.items ?? []) as Array<{ actualWeightKg?: number; unitPricePerKgMinor: number }>;
+  let finalFeeMinor = 0;
+  let actualWeightKgTotal = 0;
+  for (const it of items) {
+    const w = Number(it.actualWeightKg);
+    if (!Number.isFinite(w) || w <= 0) throw new AppError(400, "VALIDATION_ERROR", "Collected item weights are missing");
+    const actualFeeMinor = Math.round(w * it.unitPricePerKgMinor);
+    finalFeeMinor += actualFeeMinor;
+    actualWeightKgTotal = Math.round((actualWeightKgTotal + w) * 100) / 100;
+  }
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, operatorId: new mongoose.Types.ObjectId(input.operatorId), status: "COLLECTED" },
+    {
+      $set: {
+        status: "AWAITING_PAYMENT",
+        actualWeightKg: actualWeightKgTotal,
+        finalFeeMinor,
+        finalFeeConfirmedAt: now,
+      },
+      $push: { statusHistory: { status: "AWAITING_PAYMENT", at: now, by: new mongoose.Types.ObjectId(input.operatorId), byRole: "operator", note: "Final fee confirmed" } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Fee could not be confirmed");
+
+  await notifyBestEffort([{ recipientId: updated.customerId as mongoose.Types.ObjectId, type: "PAYMENT_DUE", title: "Payment due", message: `Payment is due for request ${updated.requestNumber}.`, requestId: updated._id as mongoose.Types.ObjectId }]);
+  return updated;
+}
