@@ -1,5 +1,5 @@
 import { PAYMENT_TRANSACTION_STATUSES, type PaymentTransactionStatus } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
 
 export interface PaymentDoc {
   requestId: Types.ObjectId;
@@ -57,25 +57,43 @@ const paymentSchema = new Schema<PaymentDoc>(
 // Partial unique indexes prevent duplicate-null errors and enforce payment invariants:
 // - At most one PAID payment and one open PENDING attempt per request.
 // - Expired/cancelled/superseded PENDING records move to FAILED, unblocking retries.
+// Explicit index names are required because MongoDB rejects duplicate generated names
+// for the two single-field partial indexes sharing `requestId`.
 paymentSchema.index(
   { stripeCheckoutSessionId: 1 },
-  { unique: true, partialFilterExpression: { stripeCheckoutSessionId: { $type: "string" } } },
+  {
+    name: "unique_stripe_checkout_session_id",
+    unique: true,
+    partialFilterExpression: { stripeCheckoutSessionId: { $type: "string" } },
+  },
 );
 paymentSchema.index(
   { stripePaymentIntentId: 1 },
-  { unique: true, partialFilterExpression: { stripePaymentIntentId: { $type: "string" } } },
+  {
+    name: "unique_stripe_payment_intent_id",
+    unique: true,
+    partialFilterExpression: { stripePaymentIntentId: { $type: "string" } },
+  },
 );
 paymentSchema.index(
   { requestId: 1 },
-  { unique: true, partialFilterExpression: { status: "PAID" } },
+  {
+    name: "unique_paid_payment_per_request",
+    unique: true,
+    partialFilterExpression: { status: "PAID" },
+  },
 );
 paymentSchema.index(
   { requestId: 1 },
-  { unique: true, partialFilterExpression: { status: "PENDING" } },
+  {
+    name: "unique_pending_payment_per_request",
+    unique: true,
+    partialFilterExpression: { status: "PENDING" },
+  },
 );
 paymentSchema.index({ customerId: 1, createdAt: -1 });
 paymentSchema.index({ requestId: 1, createdAt: -1 });
 paymentSchema.index({ status: 1, paidAt: -1 });
 
 export const Payment: Model<PaymentDoc> =
-  (models.Payment as Model<PaymentDoc>) ?? model<PaymentDoc>("Payment", paymentSchema);
+  (mongoose.models.Payment as Model<PaymentDoc>) ?? model<PaymentDoc>("Payment", paymentSchema);

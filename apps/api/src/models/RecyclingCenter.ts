@@ -1,4 +1,4 @@
-import { model, models, Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model } from "mongoose";
 
 export interface RecyclingCenterDoc {
   name: string;
@@ -30,5 +30,5 @@ recyclingCenterSchema.index({ name: 1 }, { unique: true, collation: { locale: "e
 recyclingCenterSchema.index({ isActive: 1 });
 
 export const RecyclingCenter: Model<RecyclingCenterDoc> =
-  (models.RecyclingCenter as Model<RecyclingCenterDoc>) ??
+  (mongoose.models.RecyclingCenter as Model<RecyclingCenterDoc>) ??
   model<RecyclingCenterDoc>("RecyclingCenter", recyclingCenterSchema);

@@ -1,5 +1,5 @@
 import { NOTIFICATION_TYPES, type NotificationType } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
 
 export interface NotificationDoc {
   recipientId: Types.ObjectId;
@@ -35,5 +35,5 @@ notificationSchema.index({ recipientId: 1, createdAt: -1 });
 notificationSchema.index({ recipientId: 1, isRead: 1 });
 
 export const Notification: Model<NotificationDoc> =
-  (models.Notification as Model<NotificationDoc>) ??
+  (mongoose.models.Notification as Model<NotificationDoc>) ??
   model<NotificationDoc>("Notification", notificationSchema);

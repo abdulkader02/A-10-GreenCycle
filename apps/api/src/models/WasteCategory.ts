@@ -1,5 +1,5 @@
 import { LIMITS } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model } from "mongoose";
 
 export interface WasteCategoryDoc {
   name: string;
@@ -58,5 +58,5 @@ wasteCategorySchema.index({ name: 1 }, { unique: true, collation: { locale: "en"
 wasteCategorySchema.index({ isActive: 1, name: 1 });
 
 export const WasteCategory: Model<WasteCategoryDoc> =
-  (models.WasteCategory as Model<WasteCategoryDoc>) ??
+  (mongoose.models.WasteCategory as Model<WasteCategoryDoc>) ??
   model<WasteCategoryDoc>("WasteCategory", wasteCategorySchema);

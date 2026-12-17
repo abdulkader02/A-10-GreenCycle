@@ -9,7 +9,8 @@
     "start": "node dist/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint src tests",
-    "test": "vitest run"
+    "test": "vitest run",
+    "verify:db": "tsx scripts/verify-db.ts"
   },
   "dependencies": {
     "@greencycle/shared": "*",

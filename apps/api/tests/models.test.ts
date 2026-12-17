@@ -105,7 +105,10 @@ describe("Mongoose models & index definitions", () => {
         (opts as { partialFilterExpression?: { status?: string } })?.partialFilterExpression?.status ===
           "PAID",
     );
-    expect(paidIdx?.[1]).toMatchObject({ unique: true });
+    expect(paidIdx?.[1]).toMatchObject({
+      unique: true,
+      name: "unique_paid_payment_per_request",
+    });
 
     const pendingIdx = indexes.find(
       ([fields, opts]) =>
@@ -113,7 +116,11 @@ describe("Mongoose models & index definitions", () => {
         (opts as { partialFilterExpression?: { status?: string } })?.partialFilterExpression?.status ===
           "PENDING",
     );
-    expect(pendingIdx?.[1]).toMatchObject({ unique: true });
+    expect(pendingIdx?.[1]).toMatchObject({
+      unique: true,
+      name: "unique_pending_payment_per_request",
+    });
+    expect(paidIdx?.[1]).not.toHaveProperty("name", pendingIdx?.[1]?.name);
 
     // User read-only model must not declare new indexes (Better Auth owns them)
     expect(User.schema.indexes()).toHaveLength(0);

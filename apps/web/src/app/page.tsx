@@ -1,5 +1,5 @@
-import { ROLES } from "@greencycle/shared";
 import { Leaf } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -18,13 +18,18 @@ export default function HomePage() {
         </CardHeader>
         <CardContent className="space-y-4 text-sm text-slate-600">
           <p>
-            Phase 01 foundation is active. Frontend (Next.js App Router + Tailwind CSS + shadcn/ui)
-            and shared workspace contracts ({ROLES.join(", ")}) are wired.
+            Sign in or create a customer account to get started. Operators and administrators use
+            accounts provisioned by the platform admin.
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="/api/health">
-              <Button type="button">Check Web Health</Button>
-            </a>
+            <Link href="/login">
+              <Button type="button">Sign in</Button>
+            </Link>
+            <Link href="/register">
+              <Button type="button" variant="outline">
+                Create account
+              </Button>
+            </Link>
           </div>
         </CardContent>
       </Card>

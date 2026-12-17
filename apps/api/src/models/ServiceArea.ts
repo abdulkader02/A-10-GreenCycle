@@ -1,4 +1,4 @@
-import { model, models, Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model } from "mongoose";
 
 export interface ServiceAreaDoc {
   name: string;
@@ -31,5 +31,5 @@ serviceAreaSchema.index(
 serviceAreaSchema.index({ isActive: 1 });
 
 export const ServiceArea: Model<ServiceAreaDoc> =
-  (models.ServiceArea as Model<ServiceAreaDoc>) ??
+  (mongoose.models.ServiceArea as Model<ServiceAreaDoc>) ??
   model<ServiceAreaDoc>("ServiceArea", serviceAreaSchema);

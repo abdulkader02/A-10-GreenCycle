@@ -1,9 +1,10 @@
 import { ROLES, type Role } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model } from "mongoose";
 
 export interface UserDoc {
   name: string;
   email: string;
+  emailVerified: boolean;
   role: Role;
   phone?: string | null;
   image?: string | null;
@@ -24,6 +25,7 @@ const userSchema = new Schema<UserDoc>(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, trim: true },
+    emailVerified: { type: Boolean, default: false },
     role: { type: String, enum: ROLES, default: "customer", required: true },
     phone: { type: String, trim: true, default: null },
     image: { type: String, trim: true, default: null },
@@ -37,4 +39,4 @@ const userSchema = new Schema<UserDoc>(
   },
 );
 
-export const User: Model<UserDoc> = (models.User as Model<UserDoc>) ?? model<UserDoc>("User", userSchema);
+export const User: Model<UserDoc> = (mongoose.models.User as Model<UserDoc>) ?? model<UserDoc>("User", userSchema);

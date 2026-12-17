@@ -1,5 +1,5 @@
 import { WEBHOOK_EVENT_STATUSES, type WebhookEventStatus } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model } from "mongoose";
 
 export interface StripeWebhookEventDoc {
   eventId: string;
@@ -34,5 +34,5 @@ const stripeWebhookEventSchema = new Schema<StripeWebhookEventDoc>(
 stripeWebhookEventSchema.index({ eventId: 1 }, { unique: true });
 
 export const StripeWebhookEvent: Model<StripeWebhookEventDoc> =
-  (models.StripeWebhookEvent as Model<StripeWebhookEventDoc>) ??
+  (mongoose.models.StripeWebhookEvent as Model<StripeWebhookEventDoc>) ??
   model<StripeWebhookEventDoc>("StripeWebhookEvent", stripeWebhookEventSchema);

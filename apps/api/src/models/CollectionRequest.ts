@@ -13,7 +13,7 @@ import {
   type RequestStatus,
   type TimeSlot,
 } from "@greencycle/shared";
-import { model, models, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
+import mongoose, { model, Schema, type HydratedDocument, type Model, type Types } from "mongoose";
 
 export interface RequestItemRecycling {
   status: RecyclingItemStatus;
@@ -227,6 +227,8 @@ const collectionRequestSchema = new Schema<CollectionRequestDoc>(
   {
     collection: "collectionrequests",
     timestamps: true,
+    // `collection` is an intentional lifecycle subdocument name.
+    suppressReservedKeysWarning: true,
   },
 );
 
@@ -243,5 +245,5 @@ collectionRequestSchema.index({ "items.recycling.recyclingCenterId": 1 });
 collectionRequestSchema.index({ "customer.name": 1 });
 
 export const CollectionRequest: Model<CollectionRequestDoc> =
-  (models.CollectionRequest as Model<CollectionRequestDoc>) ??
+  (mongoose.models.CollectionRequest as Model<CollectionRequestDoc>) ??
   model<CollectionRequestDoc>("CollectionRequest", collectionRequestSchema);
