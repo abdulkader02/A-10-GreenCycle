@@ -53,6 +53,51 @@ export const phoneSchema = z
   .regex(/^[+\d\s()-]+$/, "Invalid phone number format");
 
 // ============================================================================
+// Authentication (never accepts role, banned, or other server-owned fields)
+// ============================================================================
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Enter a valid email address")
+  .max(254, "Email is too long");
+
+export const passwordSchema = z
+  .string()
+  .min(8, "Password must be at least 8 characters")
+  .max(128, "Password must be at most 128 characters");
+
+export const registerSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters")
+      .max(100, "Name must be at most 100 characters"),
+    email: emailSchema,
+    phone: phoneSchema,
+    password: passwordSchema,
+  })
+  .strict();
+
+export const loginSchema = z
+  .object({
+    email: emailSchema,
+    password: z.string().min(1, "Password is required").max(128, "Password is too long"),
+  })
+  .strict();
+
+export const completeProfilePhoneSchema = z
+  .object({
+    phone: phoneSchema,
+  })
+  .strict();
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type CompleteProfilePhoneInput = z.infer<typeof completeProfilePhoneSchema>;
+
+// ============================================================================
 // User Profile (never accepts role, banned, or password fields)
 // ============================================================================
 export const updateProfileSchema = z

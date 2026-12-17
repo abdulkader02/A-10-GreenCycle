@@ -1,7 +1,7 @@
 # AGENTS.md — GreenCycle Development Rules
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform (Assignment 10)
-**Status:** Phase 00 (planning) complete — **awaiting explicit approval of revised baseline (v1.1) before Phase 01; OD-03 open**
+**Status:** Stage 2 implemented — workspace/tooling (P01), models/indexes (P02), Better Auth + bootstrap (P03 auth core); remaining P03 bridge HTTP routes/admin operator CRUD pending. **OD-03 currency resolved: BDT (`bdt`), 100 poisha = 1 BDT**; Stripe test/live requires a supported-country account.
 **Last updated:** 2026-12-17
 
 This file is the permanent operating contract for every future session/agent working on this repository. Read it first, then read the planning documents relevant to your task. Rules here are binding; do not weaken them without explicit user approval and an updated decision record.
@@ -10,10 +10,10 @@ This file is the permanent operating contract for every future session/agent wor
 
 ## 1. Current State & Immediate Gate
 
-- **Only planning documents exist** (`docs/*.md` and this `AGENTS.md`). There is **no application code, no installed dependencies, no scaffold**.
-- **Do not write code, install packages, or scaffold projects until the user explicitly approves Phase 00 and authorizes Phase 01.**
+- **Implemented so far (Stage 2):** npm workspaces scaffold (`apps/web`, `apps/api`, `packages/shared`), shared schemas/constants, Express health API, Mongoose models/indexes, Better Auth in `apps/web` (MongoDB adapter, email/password + Google, admin plugin, JWT/JWKS, phone field + complete-profile flow), guarded role placeholder dashboards, idempotent `bootstrap:admin` script, and real-Mongo verification scripts (`verify:db`, `verify:auth`).
+- **Still pending in P03:** secret-protected `/api/internal/identity/*` bridge HTTP routes and full Admin operator CRUD UI/API (per approved Stage 2 scope); P05 profile API, P12 payments (platform currency BDT; Stripe test/live needs supported-country account), and later phases remain to be built. Do not start later phases before their dependencies are met.
 - Implementation proceeds phase-by-phase per `docs/ROADMAP.md` (P01–P16). Finish the current phase, verify it, report, and **stop** before starting the next phase unless the user explicitly pre-approved a range.
-- Open decisions `OD-01..OD-12` are recorded in `docs/DECISIONS.md`. As of 2026-12-17, OD-01, OD-02, OD-04..OD-12 are **Resolved** by user review (OD-04 and OD-05 modified). **OD-03 remains Open** — payment-provider/entity viability for a Bangladesh-based business and the platform currency; verified Stripe findings, implications, and options are in `DECISIONS.md §2.2`. Do not silently choose an option or hardcode a currency; resolve OD-03 with the user before its gates (roadmap §2.1). Architecture decisions are `AD-01..AD-20` in the same file.
+- Decisions `OD-01..OD-12` are recorded in `docs/DECISIONS.md`. As of 2026-12-17, OD-01, OD-02 and OD-04..OD-12 are resolved (OD-04 and OD-05 modified), and the **OD-03 currency decision is resolved: platform currency is BDT (100 poisha = 1 BDT)**, while Stripe test/live operations still require a supported-country entity/account because Stripe does not support Bangladesh-based merchant accounts (`DECISIONS.md §2.2`). Do not hardcode `usd`/USD or any other currency; use `STRIPE_CURRENCY=bdt` required from env. Architecture decisions are `AD-01..AD-20` in the same file.
 - Planning docs may reference the assignment PDF `Assignment-10_CAT_0014.pdf` (source of truth for requirements). Do not invent requirements; if something is not in the assignment or approved docs, treat it as out of scope or ask.
 
 ---
@@ -59,7 +59,7 @@ If implementation needs to deviate from a contract: update the affected docs (an
 - Frontend: Next.js App Router + TypeScript; Tailwind CSS + shadcn/ui; React Hook Form; Zod; Recharts for dashboard charts.
 - Backend: Node.js + Express.js + TypeScript; MongoDB.
 - Auth: Better Auth (email/password, Google OAuth, admin plugin, JWT plugin) + JWT verified by Express via JWKS (`jose`).
-- Payments: Stripe (Checkout + webhooks); live provider/entity path and platform currency are gated by **OD-03 (open)** — Stripe does not support Bangladesh-based merchant accounts. AI: Google Gemini API. Uploads: ImgBB.
+- Payments: Stripe (Checkout + webhooks); platform currency **BDT** (`bdt`, integer minor units, 100 poisha = 1 BDT; OD-03 resolved), while Stripe test/live keys require a supported-country entity/account (Stripe does not support Bangladesh-based merchant accounts). AI: Google Gemini API. Uploads: ImgBB.
 
 **Allowed supporting libraries (minimal):** `jose`, `stripe`, Gemini SDK (`@google/genai`) or REST via fetch (also used for ImgBB upload), `multer`, `file-type`, `helmet`, `cors`, `express-rate-limit`, `cookie-parser` only if needed, logging helper/wrapper, dev/test tooling (Vitest, Supertest, Playwright, ESLint, Prettier). Any new runtime dependency requires justification and, if architecturally significant, an ADR.
 
@@ -83,7 +83,7 @@ If implementation needs to deviate from a contract: update the affected docs (an
 6. **Better Auth is the sole identity authority.** Never hash/verify passwords or build custom session/JWT issuance. Express verifies Better Auth JWTs using JWKS (`EdDSA` only, issuer/audience/expiry checks) and then loads the DB user for authoritative role/banned checks (AD-03).
 7. **No auth duplication:** Token refresh goes through `/api/auth/token`; route guards in Next.js are UX only. Never store JWTs in localStorage/sessionStorage; keep tokens in memory.
 8. **No API version prefix:** routes under `/api/...` (AD-20). Follow response/error envelopes, status codes, and error codes in `API.md`. Do not invent conflicting error shapes.
-9. **Money/weights:** integer minor units (`*Minor`), weights in kilograms (≤3 decimals), platform currency from env (`STRIPE_CURRENCY`, required; **no default value finalized — OD-03 open; never hardcode `usd`/USD or another currency in code, seed data, or shared constants**), timestamps UTC (ISO strings/`YYYY-MM-DD` date-only fields) (AD-08).
+9. **Money/weights:** integer minor units (`*Minor`); platform currency is **BDT (Bangladeshi taka)** (OD-03 resolved 2026-12-17) stored with **100 poisha = 1 BDT** and lowercase ISO-4217 code `bdt`; `STRIPE_CURRENCY=bdt` is required from env with no fallback/default in code. Weights in kilograms (≤3 decimals), timestamps UTC (ISO strings/`YYYY-MM-DD` date-only fields). Never hardcode `usd`/USD or another currency in code, seed data, or shared constants (AD-08, OD-03).
 10. **No background jobs:** notifications are in-app best-effort after the primary DB transition; payments reconcile only via webhook/verify; expired sessions are cleaned lazily (AD-12, AD-15, AD-19).
 
 ---
@@ -96,7 +96,7 @@ If implementation needs to deviate from a contract: update the affected docs (an
 - **Status fields stay separate:** request `status` (9 values) vs `paymentStatus` (`UNPAID|PENDING|PAID|FAILED`) vs payment transaction `status` (`PENDING|PAID|FAILED`) vs recycling item `status` (`PENDING|PROCESSED`). Never overload or merge them.
 - **Fees:** computed server-side as `Math.round(weightKg × unitPricePerKgMinor)` per item, summed. Request creation snapshots category name, unit price, customer info, area name/city, currency. Collection computes actual item fees + draft `finalFeeMinor` using **saved** unit prices. Confirm-fee recomputes/freezes `finalFeeMinor` and moves `COLLECTED → AWAITING_PAYMENT`; amount immutable afterwards (AD-08, AD-10).
 - **Payments (Stripe):**
-  - **OD-03 gate (open):** Stripe does not support merchant accounts for Bangladesh-based businesses, and the platform currency is not finalized. Do not start P12 payment implementation (checkout/webhook/verify) or deploy live payments or hardcode a currency until the user resolves the provider/entity path and `STRIPE_CURRENCY` (required from env, no default; `DECISIONS.md §2.2`). Unit tests use mocked Stripe; Stripe test-mode work requires a supported-country account.
+  - **OD-03 currency resolved (BDT):** Platform currency is BDT (`bdt`, 100 poisha = 1 BDT); `STRIPE_CURRENCY=bdt` required from env with no default/fallback in code (DB/API snapshots use `"bdt"`). Stripe remains the confirmed provider, but Stripe does not support merchant accounts for Bangladesh-based businesses: Stripe test/live keys and manual test-mode deployments still require a supported-country entity/account (`DECISIONS.md §2.2`). Automated tests use mocked Stripe with BDT values; do not hardcode USD or another currency.
   - Checkout accepts only `requestId`; amount/currency always from stored `finalFeeMinor`/request; redirect success/cancel URLs are display-only.
   - Only verified Stripe webhook (raw body signature verification) or server-side verification (`verify` retrieves session/PaymentIntent from Stripe) can mark payment/request PAID.
   - Reconcile success/failure idempotently; dedupe webhooks by unique `eventId`; enforce at most one PENDING and one PAID payment per request via partial unique indexes + atomic request claim; handle anomaly conflicts without creating a second PAID record.
@@ -127,7 +127,7 @@ If implementation needs to deviate from a contract: update the affected docs (an
 
 - Implement every **M** (mandatory) and **C** (challenge) requirement in `PRD.md`; these are release-blocking.
 - **Recommended** items (e.g., subtle transitions, extended profile pages, optional polish) are implemented only if they do not delay mandatory/challenge scope and stay within stack rules.
-- **Resolved planning additions** (Admin recycling-center CRUD OD-01, static legal pages OD-02, shared profile pages OD-09, recycling center collection `recyclingcenters` and endpoints #41–45) are recorded as resolved in `DECISIONS.md` and implemented in their roadmap phases. **OD-03** remains open and gates P12/P16; do not start P12 payment implementation or live payment work on an assumed currency/provider.
+- **Resolved planning additions** (Admin recycling-center CRUD OD-01, static legal pages OD-02, shared profile pages OD-09, recycling center collection `recyclingcenters` and endpoints #41–45) are recorded as resolved in `DECISIONS.md` and implemented in their roadmap phases. **OD-03 currency resolved: BDT (100 poisha = 1 BDT)**; Stripe test/live operations still require a supported-country account. Use `STRIPE_CURRENCY=bdt`; do not hardcode USD or another currency.
 - `GAP-01` (`acceptedExamples`) and `GAP-05` (two-step final fee) are mandatory resolutions captured in AD-16/AD-10 — implement them as specified.
 - Never silently drop an assignment requirement or replace a required library/feature with a shortcut. If a requirement is ambiguous, record it as an open question/OD and ask rather than inventing.
 - No fake/mock data in production UI/API. Test fixtures/seed scripts are test-only; demo data is created through real flows/Admin UI.
@@ -186,4 +186,4 @@ For every phase (P01–P16):
 4. Report concisely: what was built, files changed/added, tests/checks run with results, docs/decisions updated, known limitations/blockers, and the proposed next step.
 5. **Stop and wait for user confirmation** before starting the next phase unless explicitly authorized to continue through a specified range.
 
-**Immediate next step:** Do not start Phase 01 until the user explicitly approves the updated Phase 00 planning baseline (v1.1, 2026-12-17) and provides direction on **OD-03** (provider/entity path + platform currency) or explicitly defers it with the understanding it gates P12/P16. Once approved, begin P01 (workspace, tooling & shared foundation) without hardcoding any currency.
+**Immediate next step:** Complete the remaining P03 bridge HTTP routes/admin operator CRUD or proceed to P04 per explicit user direction, using **BDT** (`bdt`, 100 poisha = 1 BDT) as the finalized platform currency and `STRIPE_CURRENCY=bdt` (required, no code default). **OD-03** currency is resolved; Stripe test/live keys/deployment still require a supported-country Stripe entity/account.

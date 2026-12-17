@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT)
 **Version:** 1.1 (2026-12-17)
 
 This document defines the security requirements, trust boundaries, controls, and verification obligations for GreenCycle. It complements `ARCHITECTURE.md` (where components live), `API.md` (contracts), `DATABASE.md` (ownership), and `WORKFLOW.md` (payment/recycling invariants). All controls marked **MUST** are release-blocking for Phase 16.
@@ -137,7 +137,7 @@ The bridge exists because Better Auth lives in Next.js while Admin/Profile mutat
 
 Payments are the highest-risk business area. Controls are mandatory and testable.
 
-**Provider/currency status (OD-03 open):** Stripe is the confirmed stack, but Stripe does not support merchant accounts for Bangladesh-based businesses (see `DECISIONS.md §2.2`); live payments require a supported-country entity/account, and `STRIPE_CURRENCY` must be finalized by the user with that choice (no hardcoded default; value not yet finalized). All controls below remain mandatory once OD-03 is resolved; automated tests use mocked Stripe or test-mode keys.
+**Provider/currency status (OD-03):** Platform currency is resolved as **BDT (`bdt`)** (2026-12-17), stored in integer minor units with **100 poisha = 1 BDT**; `STRIPE_CURRENCY=bdt` is required from env with no default/fallback in code (`DECISIONS.md §2.2`). Stripe remains the confirmed stack, but Stripe does not support merchant accounts for Bangladesh-based businesses; Stripe test/live keys still require a supported-country entity/account. All controls below are mandatory; automated tests use mocked Stripe or test-mode keys under such an account.
 
 ### 5.1 Checkout
 
@@ -172,7 +172,7 @@ Payments are the highest-risk business area. Controls are mandatory and testable
 ### 5.5 Money integrity
 
 - Amounts are integer minor units (`finalFeeMinor`, `payment.amountMinor`), computed server-side from snapshotted unit prices × actual weight (draft at collection, frozen at confirmation). Client cannot send amounts.
-- Final fee is immutable after `AWAITING_PAYMENT`; checkout always uses the frozen value. Request currency is snapshotted from `STRIPE_CURRENCY` (value pending OD-03; no default); mismatches → 409 `PAYMENT_MISMATCH`.
+- Final fee is immutable after `AWAITING_PAYMENT`; checkout always uses the frozen value. Request currency is snapshotted as `bdt` from required `STRIPE_CURRENCY=bdt` env (no fallback/default in code; 100 poisha = 1 BDT); mismatches → 409 `PAYMENT_MISMATCH`.
 
 ---
 
@@ -229,7 +229,7 @@ Payments are the highest-risk business area. Controls are mandatory and testable
 | API | `WEB_ORIGIN` | No | CORS allowlist (single origin) |
 | API | `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL` | No | JWT issuer/audience + JWKS URL |
 | API | `INTERNAL_API_URL`, `INTERNAL_API_SECRET` | Secret | Identity bridge base URL + shared secret |
-| API | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY` | Secret (keys); currency non-secret | Never log keys; `STRIPE_CURRENCY` required from env with no default — final value pending OD-03 |
+| API | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY` | Secret (keys); currency non-secret | Never log keys; `STRIPE_CURRENCY=bdt` required from env with no default (OD-03 currency resolved: BDT, 100 poisha = 1 BDT) |
 | API | `GEMINI_API_KEY`, `GEMINI_MODEL` | Secret | Key never in client; model configurable |
 | API | `IMGBB_API_KEY` | Secret | Server upload only (never `NEXT_PUBLIC_`) |
 | API | `MAX_UPLOAD_BYTES`, rate-limit settings | No | Bounded defaults |

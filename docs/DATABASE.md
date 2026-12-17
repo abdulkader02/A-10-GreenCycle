@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT)
 **Version:** 1.1 (2026-12-17)
 
 ---
@@ -12,7 +12,7 @@
 - **Database engine:** MongoDB, single logical database (`MONGODB_DB`) shared by Better Auth (Next.js) and Express (Mongoose).
 - **Timestamps:** `createdAt`, `updatedAt` on all domain documents (`timestamps: true`, UTC).
 - **IDs:** domain documents use MongoDB `ObjectId` `_id`. References to users store `ObjectId` (Better Auth MongoDB adapter also uses `ObjectId` ids by default; API exposes them as 24-hex strings).
-- **Money:** all monetary values are **integers in minor units** and suffixed `Minor` (e.g., `pricePerKgMinor`, `estimatedFeeMinor`, `finalFeeMinor`, `amountMinor`). Currency is a lowercase ISO-4217 string snapshotted from platform configuration (`STRIPE_CURRENCY`); the platform currency **value is not finalized** (OD-03 open — do not seed or default `usd`/USD or any other currency). No floating point money.
+- **Money:** all monetary values are **integers in minor units** and suffixed `Minor` (e.g., `pricePerKgMinor`, `estimatedFeeMinor`, `finalFeeMinor`, `amountMinor`). Platform currency is **BDT (Bangladeshi taka)** (OD-03 resolved 2026-12-17): stored as integer minor units where **100 poisha = 1 BDT** (e.g., 1 BDT is stored as `100`; 12.50 BDT as `1250`). Currency is a lowercase ISO-4217 string (`bdt`) snapshotted from platform configuration (`STRIPE_CURRENCY=bdt`, required from env with no default in code; no schema default). No floating point money.
 - **Weight:** kilograms as JS `number` (≤ 3 decimal places), suffix `Kg`. Validated finite, ≥ 0 or > 0 per rule, ≤ 100,000 (sanity cap).
 - **Snapshots:** mutable catalogue/user data copied into requests/payments at event time (see §8).
 - **Enums:** stored as uppercase strings exactly matching `packages/shared` and `docs/WORKFLOW.md`.
@@ -22,10 +22,10 @@
 
 ## 2. Better Auth Collections — Verified Integration Notes
 
-The following was verified at planning time against Better Auth documentation and source (MongoDB adapter, JWT plugin, admin plugin). **Phase 03 must re-verify against the pinned package version** and any deviation must be recorded in `DECISIONS.md`; this document must be updated if the library's schema changes.
+The following was verified against the pinned package (`better-auth@1.7.30`) during Stage 2; details and deviations are recorded in `DECISIONS.md §3`. Re-run the verification scripts on any Better Auth upgrade and update this document if schemas/indexes change.
 
 ### 2.1 Verified facts
-- Mongo adapter (`@better-auth/mongo-adapter`): maps `id` ↔ `_id`; default collection names are the model names: `user`, `session`, `account`, `verification`; plugin tables add `jwks`. Adapter auto-creates indexes for fields marked unique/index (no schema migration CLI required for MongoDB).
+- Mongo adapter (`@better-auth/mongo-adapter`): maps `id` ↔ `_id`; default collection names are the model names: `user`, `session`, `account`, `verification`; plugin tables add `jwks`. Adapter auto-creates indexes for fields marked unique/index (no schema migration CLI required for MongoDB). In 1.7.30 the `user.email` unique index is named `user_email_uidx`; raw duplicate email insertion fails with E11000 and API duplicate signup returns `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL`.
 - Default ID generation uses `ObjectId` (24-hex string output), unless `advanced.database.generateId` changes it. **We keep the default** so `sub` in JWTs is a 24-hex string; Express validates that format and stores references as `ObjectId`.
 - Core `user` fields: `_id` (ObjectId, exposed as `id`), `name` (string), `email` (string, unique), `emailVerified` (boolean), `image` (string?), `createdAt`, `updatedAt`.
 - Core `session`: `_id`, `expiresAt`, `token` (unique), `createdAt`, `updatedAt`, `ipAddress?`, `userAgent?`, `userId` (ObjectId ref `user`).
@@ -37,9 +37,10 @@ The following was verified at planning time against Better Auth documentation an
   - `banReason` (string?)
   - `banExpires` (date?)
   - and to `session`: `impersonatedBy` (string?)
-- **JWT plugin** adds table `jwks`: `_id`, `publicKey`, `privateKey`, `createdAt`, `expiresAt?` (keys; private key encrypted by default). JWKS endpoint: `/api/auth/jwks`; token endpoint: `/api/auth/token`; default JWT alg EdDSA (Ed25519), `iss`/`aud` = `baseURL` (we set explicitly to `BETTER_AUTH_URL`), default 15-minute expiry.
-- `createUser` admin-plugin server API called without request/headers (trusted server context) performs no session check by design; over HTTP it requires an admin session and `user:create` permission. We use the trusted server call only inside the internal identity bridge/bootstrap script.
-- Better Auth signup ignores client-supplied `role`/`banned` fields because admin-plugin fields are `input:false`; the before-create hook assigns `defaultRole`.
+  - Verified 1.7.30 behavior: supplying `role`/`banReason`/`banExpires` on public create or any of `role`/`banned: true`/`banReason`/`banExpires` on `update-user` returns `400 FIELD_NOT_ALLOWED`; `banned: true` on public create is ignored and stored as default `false`. The app additionally forces `role: "customer"` and clears ban fields in its before-create hook for public email/Google signups (`DECISIONS.md §3`).
+- **JWT plugin** adds table `jwks`: `_id`, `publicKey`, `privateKey`, `createdAt`, `expiresAt?` (keys; private key encrypted by default). JWKS endpoint: `/api/auth/jwks`; token endpoint: `/api/auth/token`; default JWT alg EdDSA (Ed25519), `iss`/`aud` = `baseURL` (we set explicitly to `BETTER_AUTH_URL`), default 15-minute expiry. Verified 1.7.30: `/token` requires session headers and returns `{ token }`; `/jwks` returns public EdDSA OKP Ed25519 keys only; `definePayload` adds `id`, `role`, `name`, `email` claims.
+- `createUser` admin-plugin server API called without request/headers (trusted server context) performs no session check by design; over HTTP it requires an admin session and `user:create` permission. We use the trusted server call only inside the internal identity service/bootstrap script. Verified 1.7.30: runtime accepts arbitrary role strings (`operator`/`admin`); `identity-admin.ts` validates strictly and maps duplicate-email errors.
+- **Account linking:** app config sets `account.accountLinking { enabled: true, disableImplicitLinking: true }` (stricter than default) so an OAuth login never implicitly links into an existing account by email; returning Google users match their linked `account` provider id and new Google users get their own `user` row. See `DECISIONS.md §3`.
 - Better Auth built-in rate limiting applies to `/api/auth/*` endpoints (memory storage by default).
 
 ### 2.2 Application configuration for Better Auth `user`
@@ -48,14 +49,14 @@ The following was verified at planning time against Better Auth documentation an
 | `name` | Better Auth core | Registration full name |
 | `email` | Better Auth core | Unique index created by adapter |
 | `image` | Better Auth core | Profile image ImgBB URL |
-| `phone` | **additionalFields**: `{ type: "string", required: false, input: true }` | Required for email/password registration; may be absent at Google sign-up. Must be present and valid on the profile before the customer submits a pickup request (OD-04 resolved 2026-12-17; enforced by Express request creation); editable via profile bridge |
+| `phone` | **additionalFields**: `{ type: "string", required: false, input: true, validator: { input: phoneSchema } }` | Required for email/password registration (enforced by registration hook + validation; `400 PHONE_REQUIRED`/`VALIDATION_ERROR`); may be absent at Google sign-up or trusted create. Must be present and valid on the profile before the customer submits a pickup request (OD-04 resolved 2026-12-17; enforced by Express request creation); editable via `/update-user` (profile bridge in P05) with shared phone validation |
 | `role` | admin plugin (`defaultRole: "customer"`) | Customer by default; `operator` only via Admin → Express → bridge; `admin` only via bootstrap |
 | `banned`, `banReason`, `banExpires` | admin plugin | Operator deactivate/activate uses `banned` + session revocation |
 
 No custom table names, no custom access-control roles, no extra auth tables. Do not hand-create unrelated indexes that conflict with adapter-managed indexes (adapter logs conflicts and skips).
 
 ### 2.3 Express read model
-Express declares a Mongoose model `User` on collection `user` with fields `_id, name, email, role, phone, image, banned, banReason, banExpires`, used **read-only** (projection excludes password/account data; passwords live in `account` anyway). Role/ban checks read from this collection.
+Express declares a Mongoose model `User` on collection `user` with fields `_id, name, email, emailVerified, role, phone, image, banned, banReason, banExpires`, used **read-only** (projection excludes password/account data; passwords live in `account` anyway). Role/ban checks read from this collection. The model declares no indexes (Better Auth owns them).
 
 ---
 
@@ -170,7 +171,7 @@ One document per collection request. Items and recycling are embedded because th
 | `schedule.confirmedBy` | ObjectId ref `user` | yes if schedule | operator |
 | `status` | string enum | yes | `REQUESTED`, `APPROVED`, `REJECTED`, `SCHEDULED`, `COLLECTED`, `AWAITING_PAYMENT`, `PAID`, `COMPLETED`, `CANCELLED`; default `REQUESTED` |
 | `paymentStatus` | string enum | yes | `UNPAID`, `PENDING`, `PAID`, `FAILED`; default `UNPAID` |
-| `currency` | string | yes | snapshot of platform currency at creation (ISO-4217 lowercase; value from finalized OD-03 config; no schema default) |
+| `currency` | string | yes | snapshot of platform currency at creation: lowercase ISO-4217 `"bdt"` (BDT, 100 poisha = 1 BDT; from `STRIPE_CURRENCY` config; no schema default) |
 | `estimatedWeightKg` | number | yes | Σ item estimated weights |
 | `estimatedFeeMinor` | number (int) | yes | Σ item estimated fees |
 | `actualWeightKg` | number | no | Σ item actual weights; set at collection |
@@ -212,7 +213,7 @@ One document per Stripe Checkout attempt.
 | `requestNumber` | string | yes | snapshot for payment history display/search |
 | `customerId` | ObjectId ref `user` | yes | owner (indexed with createdAt) |
 | `amountMinor` | number (int) | yes | equals request `finalFeeMinor` at creation; > 0 |
-| `currency` | string | yes | lowercase; equals request currency (platform currency value pending OD-03; no default) |
+| `currency` | string | yes | lowercase; equals request currency (`"bdt"`; BDT 100 poisha = 1 BDT; no default) |
 | `gateway` | string | yes | `"stripe"` |
 | `status` | enum | yes | `PENDING` \| `PAID` \| `FAILED`; default `PENDING` |
 | `stripeCheckoutSessionId` | string | yes | unique index |
@@ -222,12 +223,12 @@ One document per Stripe Checkout attempt.
 | `paidAt` | Date | no | set when status → PAID |
 | `createdAt` / `updatedAt` | Date | auto | |
 
-**Critical indexes**
-1. `{ stripeCheckoutSessionId: 1 }` unique.
-2. `{ stripePaymentIntentId: 1 }` unique, partial `{ stripePaymentIntentId: { $type: "string" } }`.
-3. `{ requestId: 1 }` unique, partial `{ status: "PAID" }` → **at most one successful payment per request** (Challenge 4 hard guarantee).
-4. `{ requestId: 1 }` unique, partial `{ status: "PENDING" }` → at most one open attempt.
-5. `{ customerId: 1, createdAt: -1 }`, `{ requestId: 1, createdAt: -1 }`.
+**Critical indexes** (explicit names are required — two single-field partial unique indexes share `requestId`, and MongoDB rejects duplicate auto-generated index names)
+1. `unique_stripe_checkout_session_id`: `{ stripeCheckoutSessionId: 1 }` unique, partial `{ stripeCheckoutSessionId: { $type: "string" } }`.
+2. `unique_stripe_payment_intent_id`: `{ stripePaymentIntentId: 1 }` unique, partial `{ stripePaymentIntentId: { $type: "string" } }`.
+3. `unique_paid_payment_per_request`: `{ requestId: 1 }` unique, partial `{ status: "PAID" }` → **at most one successful payment per request** (Challenge 4 hard guarantee).
+4. `unique_pending_payment_per_request`: `{ requestId: 1 }` unique, partial `{ status: "PENDING" }` → at most one open attempt.
+5. `{ customerId: 1, createdAt: -1 }`, `{ requestId: 1, createdAt: -1 }`, `{ status: 1, paidAt: -1 }`.
 
 ### 5.2 `stripewebhookevents`
 
@@ -292,10 +293,10 @@ Indexes declared via Mongoose schemas (sync script / autoIndex in dev). Domain:
 | `collectionrequests` | `{ items.categoryId: 1 }` | multikey | Category usage check/stats |
 | `collectionrequests` | `{ items.recycling.recyclingCenterId: 1 }` | multikey | Center usage check/stats |
 | `collectionrequests` | `{ "customer.name": 1 }` | regular | Customer-name search (prefix/partial) |
-| `payments` | `{ stripeCheckoutSessionId: 1 }` | unique | Webhook/verify lookup + dedupe |
-| `payments` | `{ stripePaymentIntentId: 1 }` partial string | unique | Prevent duplicate PI association |
-| `payments` | `{ requestId: 1 }` partial `status="PAID"` | unique | One PAID per request |
-| `payments` | `{ requestId: 1 }` partial `status="PENDING"` | unique | One open attempt per request |
+| `payments` | `unique_stripe_checkout_session_id` on `{ stripeCheckoutSessionId: 1 }` | unique (partial string) | Webhook/verify lookup + dedupe |
+| `payments` | `unique_stripe_payment_intent_id` on `{ stripePaymentIntentId: 1 }` | unique (partial string) | Prevent duplicate PI association |
+| `payments` | `unique_paid_payment_per_request` on `{ requestId: 1 }` | unique, partial `status="PAID"` | One PAID per request |
+| `payments` | `unique_pending_payment_per_request` on `{ requestId: 1 }` | unique, partial `status="PENDING"` | One open attempt per request |
 | `payments` | `{ customerId: 1, createdAt: -1 }` | compound | Customer payment history |
 | `payments` | `{ requestId: 1, createdAt: -1 }` | compound | Attempt history |
 | `payments` | `{ status: 1, paidAt: -1 }` | compound | Revenue aggregations |
@@ -303,7 +304,7 @@ Indexes declared via Mongoose schemas (sync script / autoIndex in dev). Domain:
 | `notifications` | `{ recipientId: 1, createdAt: -1 }` | compound | User notification list |
 | `notifications` | `{ recipientId: 1, isRead: 1 }` | compound | Unread count |
 
-Better Auth-managed (do not recreate): `user.email` unique, `session.token` unique, `account` provider lookups, `jwks` — created by the adapter/plugin. Express's read-only `User` model declares no new collection-level unique indexes to avoid conflicts.
+Better Auth-managed (do not recreate): `user.email` unique (verified 1.7.30 name `user_email_uidx`), `session.token` unique, `account` provider lookups, `jwks` — created by the adapter/plugin. Express's read-only `User` model declares no new collection-level unique indexes to avoid conflicts.
 
 **Collation caveat:** unique indexes with case-insensitive collation require queries that rely on them to specify the same collation (or exact normalized value). Services pre-check duplicates with case-insensitive escaped regex to return friendly 409, while the index remains the hard guarantee. Verify behavior in P02/P07 tests.
 

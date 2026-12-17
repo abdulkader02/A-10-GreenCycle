@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Proposed contracts (not yet implemented) — awaiting approval (OD-03 open)
+**Status:** Contracts normative — implementation in progress (OD-03 currency resolved: BDT)
 **Version:** 1.1 (2026-12-17)
 
 Base URL: Express origin (`API_URL`) + `/api`. Auth via `Authorization: Bearer <Better Auth JWT>` unless marked Public. All requests/responses JSON except the upload endpoint (`multipart/form-data`) and the Stripe webhook (`application/json` raw body). Contracts are normative for implementation and tests; changes require updating this file and `DECISIONS.md` if behavior changes.
@@ -66,8 +66,8 @@ Role labels: `Public`, `Auth` (any logged-in role), `Customer`, `Operator`, `Adm
 ### 1.5 Data formats
 - ObjectIds: 24-hex strings in JSON.
 - Dates/timestamps: ISO-8601 UTC strings (`2026-12-16T10:15:00.000Z`). Date-only inputs/outputs (`preferredDate`, `scheduledDate`, `collectedAt`): `YYYY-MM-DD`.
-- Money: integer `*Minor` fields; UI formats via `Intl.NumberFormat` using `currency`.
-- Currency: single platform currency configured from env (`STRIPE_CURRENCY`, required; **no default value finalized** — OD-03 open, `DECISIONS.md §2.2`). Every request/payment snapshots its own `currency`; `"usd"` in JSON examples below is illustrative only.
+- Money: integer `*Minor` fields; for BDT the minor unit is poisha (**100 poisha = 1 BDT**). UI formats via `Intl.NumberFormat` using `currency`.
+- Currency: single platform currency is **BDT (Bangladeshi taka)** (OD-03 resolved 2026-12-17), lowercase ISO-4217 `"bdt"`, configured from required env `STRIPE_CURRENCY=bdt` (no fallback/default in code, `DECISIONS.md §2.2`). Every request/payment snapshots its own `currency` (`"bdt"`); JSON examples below use `"bdt"` and amounts are integer minor units (poisha, 100 poisha = 1 BDT).
 - Weights: `number` kg (≤3 decimals).
 - Time slots (`TIME_SLOTS` enum, shared): `MORNING_09_12` (9:00 AM–12:00 PM), `AFTERNOON_12_15` (12:00–3:00 PM), `EVENING_15_18` (3:00–6:00 PM); display labels live in UI. List fixed by OD-07 (resolved 2026-12-17).
 
@@ -100,13 +100,13 @@ Role labels: `Public`, `Auth` (any logged-in role), `Customer`, `Operator`, `Adm
   "operatorId": null, "operatorName": null,
   "categories": [{ "categoryId": "…", "categoryName": "Plastic" }],
   "estimatedWeightKg": 12.5, "actualWeightKg": null,
-  "estimatedFeeMinor": 18750, "finalFeeMinor": null, "currency": "usd",
+  "estimatedFeeMinor": 18750, "finalFeeMinor": null, "currency": "bdt",
   "pickup": { "areaId": "…", "areaName": "Dhanmondi", "city": "Dhaka", "address": "House 1, Road 2", "preferredDate": "2026-12-20", "preferredTimeSlot": "MORNING_09_12" },
   "schedule": null,
   "createdAt": "…", "updatedAt": "…"
 }
 ```
-`actualWeightKg`/`finalFeeMinor` present as `null` until set. `schedule` is `{ date, timeSlot } | null`. `currency` values in examples are illustrative; the actual value comes from server configuration/snapshots (OD-03 pending).
+`actualWeightKg`/`finalFeeMinor` present as `null` until set. `schedule` is `{ date, timeSlot } | null`. Platform currency is BDT (`"bdt"`; amounts are integer poisha, 100 poisha = 1 BDT); currency values are snapshotted from server configuration (`STRIPE_CURRENCY=bdt`).
 
 **RequestDetail** = all RequestSummary fields plus:
 ```json
@@ -153,7 +153,7 @@ Role labels: `Public`, `Auth` (any logged-in role), `Customer`, `Operator`, `Adm
 **CustomerDashboard**
 ```json
 {
-  "currency": "usd",
+  "currency": "bdt",
   "summary": { "totalRequests": 0, "pendingRequests": 0, "scheduledPickups": 0, "completedCollections": 0, "totalWasteCollectedKg": 0, "totalAmountPaidMinor": 0 },
   "recentRequests": [ /* RequestSummary[] max 5 */ ],
   "statusOverview": [{ "status": "REQUESTED", "count": 1 }]
@@ -170,7 +170,7 @@ Role labels: `Public`, `Auth` (any logged-in role), `Customer`, `Operator`, `Adm
 **AdminDashboard**
 ```json
 {
-  "currency": "usd",
+  "currency": "bdt",
   "summary": { "totalCustomers": 0, "totalOperators": 0, "totalCollectionRequests": 0, "pendingRequests": 0, "scheduledPickups": 0, "completedRequests": 0, "totalWasteCollectedKg": 0, "totalRecycledWasteKg": 0, "totalRevenueMinor": 0 },
   "monthlyRequests": [{ "month": "YYYY-MM", "count": 0 }],
   "monthlyRevenue": [{ "month": "YYYY-MM", "amountMinor": 0 }],

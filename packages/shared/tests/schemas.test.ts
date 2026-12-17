@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  completeProfilePhoneSchema,
   computeItemFeeMinor,
   createCheckoutSchema,
   createCollectionRequestSchema,
   createWasteCategorySchema,
   isRecyclingSplitValid,
+  loginSchema,
   NOTIFICATION_TYPES,
   recordRecyclingSchema,
+  registerSchema,
   updateProfileSchema,
 } from "../src/index.js";
 
@@ -128,5 +131,53 @@ describe("shared schemas & fee helpers", () => {
         "RECYCLING_COMPLETED",
       ]),
     );
+  });
+
+  it("validates registration, login, and phone completion without accepting role or ban fields", () => {
+    const validRegistration = registerSchema.safeParse({
+      name: "  Ayesha Rahman  ",
+      email: "  Ayesha@Example.com ",
+      phone: "+8801712345678",
+      password: "correct-horse-battery",
+    });
+    expect(validRegistration.success).toBe(true);
+    if (validRegistration.success) {
+      expect(validRegistration.data.name).toBe("Ayesha Rahman");
+      expect(validRegistration.data.email).toBe("ayesha@example.com");
+    }
+
+    expect(
+      registerSchema.safeParse({
+        name: "Ayesha Rahman",
+        email: "ayesha@example.com",
+        phone: "+8801712345678",
+        password: "password123",
+        role: "admin",
+      }).success,
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({
+        name: "Ayesha Rahman",
+        email: "ayesha@example.com",
+        phone: "+8801712345678",
+        password: "password123",
+        banned: true,
+      }).success,
+    ).toBe(false);
+    expect(
+      registerSchema.safeParse({
+        name: "A",
+        email: "not-an-email",
+        phone: "123",
+        password: "short",
+      }).success,
+    ).toBe(false);
+
+    expect(loginSchema.safeParse({ email: "USER@example.com", password: "secret" }).success).toBe(
+      true,
+    );
+    expect(loginSchema.safeParse({ email: "user@example.com", password: "" }).success).toBe(false);
+    expect(completeProfilePhoneSchema.safeParse({ phone: "+8801712345678" }).success).toBe(true);
+    expect(completeProfilePhoneSchema.safeParse({ phone: "abc" }).success).toBe(false);
   });
 });

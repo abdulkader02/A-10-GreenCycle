@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT)
 **Version:** 1.1 (2026-12-17)
 
 This document is the single source of truth for lifecycle states, transitions, fee math, validation, notifications, and dashboard metric definitions. Implementation and tests must match it.
@@ -147,9 +147,9 @@ Rationale: cancellation is allowed only before collection starts (`REQUESTED`, `
 ## 5. Fee Calculation
 
 ### 5.1 Units
-- Money: integer minor units (e.g., cents). Never floats in storage.
+- Money: integer minor units — for BDT the minor unit is **poisha**, with **100 poisha = 1 BDT** (e.g., 1.00 BDT is stored as `100`; 338.33 BDT as `33833`). Never floats in storage.
 - Weight: kilograms, number with up to 3 decimal places (e.g., `12.345`). UI displays kg.
-- Currency: single platform currency from env (`STRIPE_CURRENCY`), snapshotted on request and payment. **The currency value is not finalized** — OD-03 is open pending the user's payment-provider/entity + currency decision (`DECISIONS.md §2.2`); code and seed/test fixtures must not hardcode or default to `usd`/USD (or any other currency).
+- Currency: single platform currency **BDT (Bangladeshi taka)**, lowercase ISO-4217 `"bdt"`, configured from required env `STRIPE_CURRENCY=bdt` (no fallback/default in code) and snapshotted on request and payment (OD-03 resolved 2026-12-17; `DECISIONS.md §2.2`). Code and tests/fixtures must use `bdt` values and must not assume or default to `usd`/USD or any other currency.
 
 ### 5.2 At request creation (estimated)
 For each selected category `i`:
@@ -188,7 +188,7 @@ finalFeeMinor   = Σ actualFeeMinor_i
 Edge cases: weight decimals × price integers may produce fractional minor units; per-item rounding before summing is the contract. Zero-fee is impossible for normal flows because weights > 0 and active categories require positive price.
 
 ### 5.5 Stripe mapping
-`finalFeeMinor` is passed as Stripe `line_items[0].price_data.unit_amount` with quantity 1 and matching currency; Stripe expects integer minor units. Verification compares Stripe `amount_total` (and `amount_received` of PaymentIntent) exactly to `finalFeeMinor`.
+`finalFeeMinor` is passed as Stripe `line_items[0].price_data.unit_amount` with quantity 1 and matching currency `bdt`; Stripe expects integer minor units (poisha, 100 poisha = 1 BDT). Verification compares Stripe `amount_total` (and `amount_received` of PaymentIntent) exactly to `finalFeeMinor`.
 
 ---
 

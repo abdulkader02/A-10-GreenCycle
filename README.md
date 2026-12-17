@@ -1,6 +1,6 @@
 # GreenCycle — Smart Waste Collection & Recycling Platform
 
-> **Project Status:** Phase 01 (Workspace, Tooling & Shared Foundation) — see [AGENTS.md](AGENTS.md) and [docs/ROADMAP.md](docs/ROADMAP.md) for phase status and gates.
+> **Project Status:** Stage 2 complete — workspace/tooling (P01), database models/indexes (P02), and Better Auth identity core with bootstrap + auth pages (P03 auth core). Remaining P03 work (identity bridge HTTP routes, admin operator CRUD) and later phases are pending. **OD-03 currency resolved: BDT (`bdt`, 100 poisha = 1 BDT)**; Stripe test/live keys require a supported-country account. See [AGENTS.md](AGENTS.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 GreenCycle is a full-stack waste collection and recycling management platform with three role surfaces (**Customer**, **Operator**, **Admin**), Better Auth + JWT authentication, Stripe Checkout payments, Google Gemini AI waste assistant, and **ImgBB** image hosting.
 
@@ -59,7 +59,7 @@ Required environment variables are documented in [`.env.example`](.env.example) 
    ```bash
    cp .env.example .env
    ```
-   Fill in `MONGODB_URI` (and `MONGODB_DB`) for local development. Additional service keys (Better Auth, Google OAuth, Stripe, Gemini, `IMGBB_API_KEY`) are required as their respective phases are enabled; leave `STRIPE_CURRENCY` unset/pending until OD-03 is resolved (see [docs/DECISIONS.md](docs/DECISIONS.md)).
+   Fill in `MONGODB_URI` and `MONGODB_DB`, plus the Web app auth variables: `BETTER_AUTH_SECRET` (32+ chars), `BETTER_AUTH_URL`, `NEXT_PUBLIC_WEB_URL`, `NEXT_PUBLIC_API_URL`, and the `ADMIN_*` values used only by the bootstrap script. Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` to enable Google sign-in (both required together; otherwise the provider is disabled). Additional service keys (Stripe, Gemini, `IMGBB_API_KEY`) are required as their respective phases are enabled. Platform currency is BDT (`STRIPE_CURRENCY=bdt`, required from env with no default; 100 poisha = 1 BDT; OD-03 resolved). Stripe test/live keys require a supported-country Stripe account because Stripe does not support Bangladesh-based merchant accounts (see [docs/DECISIONS.md](docs/DECISIONS.md) §2.2).
 3. **Install dependencies:**
    ```bash
    npm install
@@ -71,13 +71,25 @@ Required environment variables are documented in [`.env.example`](.env.example) 
 5. **Verify health checks:**
    - Web health: `GET http://localhost:3000/api/health`
    - API health: `GET http://localhost:4000/api/health`
-6. **Quality checks:**
+6. **Create the first admin (idempotent):**
+   ```bash
+   npm --workspace=@greencycle/web run bootstrap:admin
+   ```
+   Uses `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`ADMIN_NAME`/`ADMIN_PHONE`; exits without changes if an admin already exists. Never logs the password.
+7. **Verify against MongoDB (optional, uses isolated temporary databases):**
+   ```bash
+   npm --workspace=@greencycle/api run verify:db
+   npm --workspace=@greencycle/web run verify:auth
+   ```
+   `verify:db` checks model indexes and duplicate-key/partial-unique behavior; `verify:auth` checks signup/login/phone/role restrictions, JWT/JWKS, and bootstrap idempotency. Both require a reachable `MONGODB_URI` and drop their temp databases afterwards.
+8. **Quality checks:**
    ```bash
    npm run lint
    npm run typecheck
    npm test
    npm run build
    ```
+9. **Auth routes (current):** `/register`, `/login`, `/complete-profile` (phone collection for Google accounts), with guarded placeholder dashboards at `/dashboard`, `/operator/dashboard`, `/admin/dashboard`. Google OAuth sign-in requires valid Google credentials and manual browser consent verification.
 
 ---
 

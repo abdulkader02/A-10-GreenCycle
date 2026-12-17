@@ -3,7 +3,7 @@
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Assignment:** Assignment 10 (CAT_0014)
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT)
 **Version:** 1.1 (2026-12-17)
 
 This SRS specifies *how the system must behave* in precise, testable terms. Product scope and requirement IDs are in `docs/PRD.md`; this document elaborates those requirements into behavioral rules, validations, interfaces, and acceptance criteria.
@@ -37,7 +37,7 @@ GreenCycle is a web application delivered as:
 | Used category/area | Referenced by at least one collection request (any status). |
 | Used operator | Assigned to at least one collection request (any status). |
 | Payment attempt | One `payments` document representing one Stripe Checkout Session. |
-| Minor units | Integer monetary amount in the currency's smallest unit (e.g., cents). All money fields carry `Minor` suffix. |
+| Minor units | Integer monetary amount in the currency's smallest unit. Platform currency is BDT (OD-03 resolved 2026-12-17): the minor unit is poisha, **100 poisha = 1 BDT** (e.g., 1 BDT = `100`). All money fields carry `Minor` suffix. |
 
 ### 1.4 Document conventions
 - MUST / MUST NOT = mandatory system behavior.
@@ -212,7 +212,7 @@ CRUD fields: `name` (2–80 unique), `city?`, `address?`, `description?`, `isAct
 
 ### 3.6 Payments (FR-PAY, CH-04)
 
-**Provider/currency status (OD-03 open):** Stripe is the confirmed stack, but Stripe does not support merchant accounts for Bangladesh-based businesses and the platform currency is not finalized (see `DECISIONS.md §2.2`). Live payments require a supported-country Stripe entity/account and a finalized `STRIPE_CURRENCY`; the contracts below remain Stripe-based, and no currency default is assumed. P12 implementation is gated by OD-03; unit tests with mocked Stripe are unaffected.
+**Provider/currency status (OD-03):** Platform currency is resolved as **BDT (Bangladeshi taka)** — lowercase ISO-4217 `"bdt"`, stored as integer minor units with **100 poisha = 1 BDT** (OD-03 resolved 2026-12-17; see `DECISIONS.md §2.2`). `STRIPE_CURRENCY=bdt` is required from env with no fallback/default in code; request/payment snapshots record `"bdt"`. Stripe remains the confirmed stack, but Stripe does not support merchant accounts for Bangladesh-based businesses; Stripe test/live operations still require a supported-country entity/account. The contracts below remain Stripe-based; unit tests with mocked Stripe use BDT values and are unaffected by account eligibility.
 
 - **SR-PAY-01 Checkout creation:** Customer calls `POST /api/payments/checkout {requestId}` for own request. Preconditions: `status=AWAITING_PAYMENT`, `paymentStatus != PAID`, `finalFeeMinor > 0`, no PAID payment exists. If an open unexpired Stripe Checkout Session exists for the latest PENDING attempt (same amount/currency), reuse and return its URL. Otherwise mark expired attempt FAILED and create a new Stripe Checkout Session (`mode=payment`, single line item, amount `finalFeeMinor`, currency, metadata.requestId, client_reference_id=requestId, success_url/cancel_url to request detail with `session_id={CHECKOUT_SESSION_ID}`). Persist `payments` PENDING attempt + set request `paymentStatus=PENDING`; return `{checkoutUrl, sessionId}`. Never accept amount from client.
 - **SR-PAY-02 Customer redirect:** frontend redirects browser to `checkoutUrl`. Success/cancel URLs only display UI state; they never determine payment state.

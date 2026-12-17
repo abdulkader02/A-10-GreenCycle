@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT); Stripe test/live requires a supported-country account
 **Version:** 1.1 (2026-12-17)
 
 This roadmap decomposes GreenCycle into 16 small, sequential, independently testable implementation phases (P01–P16) after planning (P00). Each phase produces a working, verifiable increment; no phase starts until its dependencies' exit criteria are met. Phase 01 begins **only after explicit user approval**.
@@ -51,13 +51,13 @@ This roadmap decomposes GreenCycle into 16 small, sequential, independently test
 
 ### 2.1 Decision gates (OD-01..OD-12)
 
-Status as of 2026-12-17 (full resolutions in `DECISIONS.md §2`). Resolved decisions are fixed; changing one requires updating `DECISIONS.md` and affected contracts before its phase. **OD-03 remains open and gates P12/P16.**
+Status as of 2026-12-17 (full resolutions in `DECISIONS.md §2`). Resolved decisions are fixed; changing one requires updating `DECISIONS.md` and affected contracts before its phase. **OD-03 currency resolved: BDT (`bdt`), integer minor units with 100 poisha = 1 BDT**; a supported-country Stripe account remains required for Stripe test-mode/live operations (P16 deployment).
 
 | Decision | Status (2026-12-17) | Needed by | Outcome / pending note |
 |---|---|---|---|
 | OD-01 Recycling center management | Resolved | P07 | Admin CRUD `/admin/recycling-centers` + `recyclingcenters` collection + endpoints #41–45 |
 | OD-02 About/Privacy/Terms content | Resolved | P06 | Short static pages with clearly labeled placeholder/standard text |
-| OD-03 Payment provider viability (Bangladesh-based business) & platform currency | **Open — deferred** | **P12 / P16** | USD **not finalized**. Stripe does not support Bangladesh-based merchant accounts; keeping Stripe requires a supported-country entity (e.g., US company via Stripe Atlas; approval/cost/tax obligations) per `DECISIONS.md §2.2`. Currency options under such an account: USD or BDT presentment (Stripe converts to settlement currency; no BDT payout to a Bangladesh bank). Local provider only with instructor approval (ADR + contract rewrite). No currency default may be hardcoded in P01/P02. |
+| OD-03 Payment provider viability (Bangladesh-based business) & platform currency | Currency resolved (2026-12-17) | P12 / P16 | **Platform currency: BDT (`bdt`), integer minor units, 100 poisha = 1 BDT**; `STRIPE_CURRENCY=bdt` required from env, no code default. Stripe remains the confirmed provider; because Stripe does not support Bangladesh-registered merchant accounts, Stripe test/live keys still require a supported-country entity/account (e.g., US company via Stripe Atlas; approval/cost/tax obligations; BDT charges convert to settlement currency). No local-provider substitution without instructor approval + ADR. |
 | OD-04 Google accounts missing phone | Resolved (modified) | P03/P05/P08 | `phone` optional at Google sign-up (email/password still requires it); must complete valid profile phone before submitting a pickup request — UI gate/link to profile + API 400 `VALIDATION_ERROR` details `profile.phone` |
 | OD-05 Reject/cancel allowed statuses | Resolved (modified) | P10 | Customer cancel & Admin cancel: `{REQUESTED, APPROVED, SCHEDULED}`; Admin reject: `{REQUESTED}` only (APPROVED/SCHEDULED/later → 409 `INVALID_STATE`); reject notifies customer only |
 | OD-06 Dashboard card definitions | Resolved | P15 | As specified in `WORKFLOW.md §9` |
@@ -66,7 +66,7 @@ Status as of 2026-12-17 (full resolutions in `DECISIONS.md §2`). Resolved decis
 | OD-09 Operator/Admin profile pages | Resolved | P05/P06 | Shared profile page for all roles (view/edit `name`, `phone`, `image`) |
 | OD-10 AI assistant roles | Resolved | P14 | Customer-only |
 | OD-11 Partial recycling processing | Resolved | P13 | Process a subset of items while `PAID`; complete when all `PROCESSED` |
-| OD-12 Deployment providers | Resolved | P16 | Vercel (web) + Render/Railway (API) + MongoDB Atlas + managed Stripe/ImgBB/Gemini (live Stripe subject to OD-03) |
+| OD-12 Deployment providers | Resolved | P16 | Vercel (web) + Render/Railway (API) + MongoDB Atlas + managed Stripe/ImgBB/Gemini (Stripe test/live keys require a supported-country account; OD-03 currency resolved BDT) |
 
 Resolve any remaining decision before its gate phase; record the outcome in `DECISIONS.md` and update affected docs/contracts.
 
@@ -76,7 +76,7 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
 
 ### P00 — Requirement Analysis & Engineering Planning (this phase)
 - **Deliverables:** `docs/PRD.md`, `docs/SRS.md`, `docs/WORKFLOW.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`, `docs/SECURITY.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md`, `AGENTS.md`.
-- **Exit criteria:** All ten files exist and are consistent; resolved decisions are recorded and OD-03 (payment provider/entity + currency) is listed open with verified findings/options in `DECISIONS.md §2.2`; final planning report delivered; **explicit user approval of revised baseline received**. No application code or packages installed.
+- **Exit criteria (historical P00):** All ten files exist and are consistent; resolved decisions are recorded and OD-03 (payment provider/entity + currency) was listed open with verified findings/options in `DECISIONS.md §2.2` (currency later resolved 2026-12-17 as BDT); final planning report delivered; **explicit user approval of revised baseline received**. No application code or packages installed.
 
 ### P01 — Workspace, Tooling & Shared Foundation
 - **Dependencies:** P00 approval.
@@ -84,10 +84,10 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
   - npm workspaces monorepo: root `package.json`, `apps/web` (Next.js App Router + TypeScript + Tailwind + shadcn/ui initialized), `apps/api` (Express + TypeScript), `packages/shared`.
   - Root scripts: `dev`, `build`, `lint`, `typecheck`, `test`; shared TypeScript strict config; ESLint/Prettier config; `.gitignore`; `.env.example` files; concise README setup steps.
   - Test tooling: Vitest, Supertest (API), Playwright (E2E, configured for P06+); `server-only` guard for server modules.
-  - Env validation skeletons (Zod `env.ts`) for web and API (fail fast listing variable names, never values). Do **not** define or default a platform currency (OD-03 open); payment env validation (including required `STRIPE_CURRENCY`, no default) is completed in P12.
+  - Env validation skeletons (Zod `env.ts`) for web and API (fail fast listing variable names, never values). Do **not** define or default a platform currency in code; `STRIPE_CURRENCY` is required from env with no default (OD-03 currency finalized as BDT, `bdt`). Payment env validation is completed in P12.
   - Shared base enums/constants (roles, request statuses, payment statuses, recycling statuses, upload purposes, time slots per OD-07 resolved, limits).
   - API skeleton with `GET /api/health` and standard response/error envelope helpers.
-- **Acceptance criteria:** `npm install` succeeds; `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass; web dev server renders a minimal page; API dev server responds 200 `{ success: true, data: { status: "ok" } }` at `/api/health`; missing required env vars produce clear startup errors naming variables only; no hardcoded/default USD or other platform currency exists in code/constants/env.
+- **Acceptance criteria:** `npm install` succeeds; `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` pass; web dev server renders a minimal page; API dev server responds 200 `{ success: true, data: { status: "ok" } }` at `/api/health`; missing required env vars produce clear startup errors naming variables only; no hardcoded/default platform currency exists in code/constants/env (currency is env-provided; OD-03 resolved BDT).
 - **Tests:** health endpoint smoke test; env validation unit tests; shared constant tests.
 - **Traceability:** PRD §3 (confirmed stack), Tech Stack challenge, P01.
 
@@ -99,7 +99,7 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
   - Model-level validation/enums matching `DATABASE.md`; timestamps; subdocument shapes (pickup, items, recycling, collection, statusHistory).
   - Shared Zod schemas/contracts for all request/update payloads and query params (`packages/shared`), with strict mutation schemas and shared DTO types.
   - Unit/integration tests for model defaults, indexes, snapshot fields, fee helper boundary examples (from `WORKFLOW.md §5`).
-- **Acceptance criteria:** indexes exist as specified on a fresh test database (verified via `listIndexes`); partial unique indexes reject second PENDING/PAID payments for the same request; duplicate request number retries/unique constraint works; shared schemas accept valid samples and reject listed invalid/mass-assignment fields; fee math helper passes all worked examples; currency schema fields accept any valid ISO-4217 lowercase code snapshot with tests using an explicit test/config currency (no platform-currency default baked in — OD-03 open); request snapshot `customer.phone` is required non-null (OD-04).
+- **Acceptance criteria:** indexes exist as specified on a fresh test database (verified via `listIndexes`); partial unique indexes reject second PENDING/PAID payments for the same request; duplicate request number retries/unique constraint works; shared schemas accept valid samples and reject listed invalid/mass-assignment fields; fee math helper passes all worked examples; currency schema fields accept any valid ISO-4217 lowercase code snapshot with tests using an explicit test/config currency (platform currency is now BDT/`bdt` per OD-03, still env-provided with no hardcoded code default); request snapshot `customer.phone` is required non-null (OD-04).
 - **Tests:** model/index tests against a test MongoDB database; Zod schema matrix tests; fee calculation unit tests.
 - **Traceability:** FR-WF-01..04, FR-PAY-01..07 (persistence/contract support), CH-04 (payment invariants & indexes); `DATABASE.md`; `WORKFLOW.md §5`.
 
@@ -201,14 +201,14 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
 - **Traceability:** FR-OPER-01..07, FR-WF-01..03, FR-SYS-05, CH-01 (operator list search/filter/pagination), CH-04 (actual quantity validation); AD-10; OD-07, OD-08.
 
 ### P12 — Payments (Stripe)
-- **Dependencies:** P11, OD-03.
+- **Dependencies:** P11, OD-03 (currency resolved: BDT).
 - **Deliverables:**
-  - **Prerequisite gate (OD-03):** user must resolve and record the payment provider/entity path and platform currency before starting P12 checkout work (test or live). Stripe requires a supported-country business entity/account (Bangladesh is not supported). `STRIPE_CURRENCY` is required from env with no fallback; value is not finalized while OD-03 is open. Unit tests use mocked Stripe; manual test-mode requires a supported-country account.
+  - **Prerequisite gate (OD-03):** platform currency is finalized as **BDT (`bdt`), integer minor units with 100 poisha = 1 BDT** (recorded 2026-12-17). `STRIPE_CURRENCY=bdt` is required from env with no fallback/default; all payment amounts/currency snapshots use `bdt`. Stripe remains the confirmed stack; because Stripe does not support Bangladesh-registered merchant accounts, real Stripe test-mode/live calls still require a supported-country business entity/account (Bangladesh is not supported). Automated P12 tests use mocked Stripe with BDT values; manual test-mode requires a supported-country account.
   - Express payments module: `POST /api/payments/checkout` (own request, AWAITING_PAYMENT, reuse open session or create Stripe Checkout Session from DB final fee, persist PENDING attempt, request paymentStatus PENDING), `POST /api/payments/verify` (own; retrieve session/PI from Stripe; verify metadata/amount/currency; reconcile success/failure idempotently), `POST /api/payments/webhook` (raw body signature verification, event dedupe, supported events, idempotent reconcile; 5xx on processing failure), `GET /api/customer/payments`, `GET /api/customer/payments/:id`; reconciliation helpers/tests per `WORKFLOW.md §6`; partial unique indexes active.
   - Frontend: Pay Now button on `/dashboard/requests/[id]` when AWAITING_PAYMENT and not PAID (and payment status handling), checkout redirect flow, `/dashboard/payments` history with filters/pagination, `/dashboard/payments/[id]` detail, Stripe return handling on `/dashboard/requests/[id]` that calls `/api/payments/verify` and shows verified state only from API response (never query params); loading/error/retry states; hide/disable pay when PAID with 409 handling on double pay.
   - Notifications: PAYMENT_COMPLETED, PAYMENT_FAILED.
   - Test setup: Stripe test-mode manual procedure + automated mocks for checkout/verify/webhook; use Stripe CLI for local webhook forwarding documented in README.
-- **Acceptance criteria:** OD-03 resolved/recorded before live checkout; full payment flow works in Stripe test mode under a supported-country account: checkout amount equals `finalFeeMinor` and request-currency snapshot from the finalized `STRIPE_CURRENCY` env (no hardcoded USD); success (webhook and/or verify) transitions payment PAID + request PAID atomically/idempotently; failed/expired/cancelled attempt → FAILED, request stays AWAITING_PAYMENT with retry allowed; duplicate events/replays don't duplicate effects; second PAID payment blocked; amount/currency mismatch → 409 `PAYMENT_MISMATCH`; tampered/invalid webhook signature → 400 no state change; clients cannot influence amount/status; history lists attempts.
+- **Acceptance criteria:** platform currency BDT (`bdt`, 100 poisha = 1 BDT) is applied consistently (OD-03 recorded); full payment flow works in Stripe test mode under a supported-country account: checkout amount equals `finalFeeMinor` and request-currency snapshot `"bdt"` from the required `STRIPE_CURRENCY` env (no hardcoded USD or other currency); success (webhook and/or verify) transitions payment PAID + request PAID atomically/idempotently; failed/expired/cancelled attempt → FAILED, request stays AWAITING_PAYMENT with retry allowed; duplicate events/replays don't duplicate effects; second PAID payment blocked; amount/currency mismatch → 409 `PAYMENT_MISMATCH`; tampered/invalid webhook signature → 400 no state change; clients cannot influence amount/status; history lists attempts.
 - **Tests:** unit/integration tests with mocked Stripe for checkout, verify, webhook signature, dedupe, concurrency/idempotency, failure/retry, mismatch, ownership; manual test-mode E2E.
 - **Traceability:** FR-PAY-01..07, FR-CUST-09, FR-WF-03..04, CH-04; AD-11, AD-12; `SECURITY.md §5`; OD-03.
 
@@ -244,16 +244,16 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
 - **Traceability:** FR-CUST-01, FR-OPER-02, FR-ADM-01..02, CH-03 (aggregation analytics); OD-06.
 
 ### P16 — Hardening, QA, Deployment & Submission
-- **Dependencies:** All phases; OD-12; OD-03 (live payment provider/entity + currency).
+- **Dependencies:** All phases; OD-12; OD-03 currency resolved BDT (Stripe test/live keys require a supported-country account).
 - **Deliverables:**
   - End-to-end Playwright coverage of the full journey: customer register/login → submit request → admin approve+assign → operator schedule → operator record collection → confirm fee → customer pay (Stripe test mode or mocked provider in CI; real test-mode manual verification on deployed env) → operator record recycling → complete → recycling summaries visible; plus negative paths (wrong-role redirects, cross-user access, invalid recycling sum, payment retry/failure, delete guards).
   - Responsive/accessibility/loading/error audit across all pages (360/768/1280+), keyboard navigation, labels, focus states; fix issues.
   - Security verification checklist from `SECURITY.md §13`: JWT negative tests, RBAC/ownership matrix, webhook signature/dedupe, upload restrictions, AI key/errors, bridge secret, secrets-in-bundle scan, `npm audit`.
-  - Deployment to chosen providers (OD-12 resolved): MongoDB Atlas production DB, web (Vercel or chosen Node host), API host, env vars configured for both services, Stripe keys/webhook signing secret + finalized `STRIPE_CURRENCY` from the OD-03 decision (supported-country account; test-mode keys minimum if live payments aren't approved), Google OAuth redirect URI, ImgBB (`IMGBB_API_KEY`), Gemini; HTTPS and CORS origins verified; `BETTER_AUTH_URL` matches deployed web URL; JWKS URL reachable from API host; bridge URL reachable from API.
+  - Deployment to chosen providers (OD-12 resolved): MongoDB Atlas production DB, web (Vercel or chosen Node host), API host, env vars configured for both services, Stripe keys/webhook signing secret + `STRIPE_CURRENCY=bdt` (OD-03 currency BDT; supported-country Stripe account; test-mode keys minimum if live payments aren't approved), Google OAuth redirect URI, ImgBB (`IMGBB_API_KEY`), Gemini; HTTPS and CORS origins verified; `BETTER_AUTH_URL` matches deployed web URL; JWKS URL reachable from API host; bridge URL reachable from API.
   - Run bootstrap admin on deployed env with secure credentials; create/prepare demo customer, operator, and admin accounts; populate initial categories/areas/centers (and minimal live demo data as appropriate) through Admin UI; verify three demo logins.
   - Documentation: final README (setup, env vars, scripts, architecture summary, demo credentials, live URLs), submission links, note on scope decisions/OD outcomes; ensure no secrets committed.
   - Final regression: `lint`, `typecheck`, `test`, `build`, E2E; verify every **M**/**C** requirement in `PRD.md` is demonstrable on deployed app.
-- **Acceptance criteria:** OD-03 resolved and recorded (provider/entity path + platform currency) before live payment deployment; all automated checks pass; deployed end-to-end journey works with real external services (Stripe test-mode payment at minimum under the chosen supported-country account; document any remaining live-provider limitation); three role credentials work on live URLs; all pages responsive with loading/error states; no critical security checklist failures; submission artifacts complete (live URLs, repo link, demo credentials, docs); final report delivered.
+- **Acceptance criteria:** OD-03 currency BDT (100 poisha = 1 BDT) is recorded and applied; Stripe test/live keys use a supported-country account; all automated checks pass; deployed end-to-end journey works with real external services (Stripe test-mode payment at minimum under the chosen supported-country account; document any remaining live-provider limitation); three role credentials work on live URLs; all pages responsive with loading/error states; no critical security checklist failures; submission artifacts complete (live URLs, repo link, demo credentials, docs); final report delivered.
 - **Testing:** Full E2E suite, regression, deployment smoke tests on live URLs, manual cross-browser check (Chrome/Edge, optionally Firefox), Stripe test card payment, real webhook delivery verification.
 - **Traceability:** SUB-01..04, all FR/NFR verification, Challenges 1–4; OD-03, OD-12.
 
@@ -277,7 +277,7 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
 
 ## 5. Deployment & Submission Checklist (P16)
 
-- [ ] OD-01..OD-12 resolved and recorded; docs updated. (As of 2026-12-17 only OD-03 is open — provider/entity + currency must be resolved and recorded before live payment deployment.)
+- [ ] OD-01..OD-12 recorded; OD-01, OD-02 and OD-04..OD-12 resolved, and OD-03 currency resolved (2026-12-17: BDT, 100 poisha = 1 BDT); docs updated. (Stripe test/live keys still require a supported-country Stripe account.)
 - [ ] Production env vars set on web and API hosts (no secrets in repo; `NEXT_PUBLIC_*` only public URLs).
 - [ ] MongoDB Atlas database reachable from both services; indexes created (autoIndex/model sync or documented index script) on production DB.
 - [ ] Better Auth URL/trusted origins match deployed web origin; Google OAuth redirect URI configured.

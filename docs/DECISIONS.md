@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT); Stripe test/live requires a supported-country account
 **Version:** 1.1 (2026-12-17)
 
 This file records (1) accepted architecture decisions (ADRs) that bind implementation and (2) open product/engineering decisions (ODs) that require user confirmation before the phase that depends on them. References such as `AD-04`, `OD-01` in other documents resolve here.
@@ -143,7 +143,7 @@ This file records (1) accepted architecture decisions (ADRs) that bind implement
 
 ## 2. Product & Engineering Decisions (OD-01..OD-12)
 
-**Status (2026-12-17):** OD-01, OD-02, OD-04, OD-05, OD-06, OD-07, OD-08, OD-09, OD-10, OD-11 and OD-12 are **Resolved** by user review on 2026-12-17. **OD-03 remains Open** — the user deferred finalizing USD and asked for verification of payment-provider availability for a Bangladesh-based business and the currency/provider implications; verified findings and options are in §2.2. Design contracts in the other planning documents reflect every resolved decision (including the OD-04 and OD-05 revisions).
+**Status (2026-12-17):** OD-01, OD-02, OD-04, OD-05, OD-06, OD-07, OD-08, OD-09, OD-10, OD-11 and OD-12 are **Resolved** by user review on 2026-12-17. **OD-03 currency resolved 2026-12-17: platform currency is BDT** (integer minor units, 100 poisha = 1 BDT); the Stripe supported-country entity/account requirement remains an operational prerequisite for Stripe test/live keys. Design contracts in the other planning documents reflect every resolved decision (including the OD-04 and OD-05 revisions and the OD-03 BDT currency decision).
 
 ### 2.1 Resolved decisions (2026-12-17)
 
@@ -169,11 +169,13 @@ This file records (1) accepted architecture decisions (ADRs) that bind implement
 
 > **OD-12 — Resolved (2026-12-17):** Accepted proposed default — deploy web on Vercel, API on Render/Railway, MongoDB Atlas, with managed Stripe, ImgBB, and Google AI Studio Gemini credentials; URLs via provider defaults (live Stripe subject to OD-03). Contracts unchanged; phase affected: P16.
 
-### 2.2 Open Decision — OD-03: Payment provider viability & platform currency
+> **OD-03 — Currency resolved (2026-12-17):** Platform currency is **BDT (Bangladeshi taka)**, stored as integer minor units with **100 poisha = 1 BDT** (two-decimal minor unit). Use lowercase ISO-4217 `"bdt"` in stored snapshots/JSON/env (`STRIPE_CURRENCY=bdt`, required from env with no fallback/default in code). All monetary fields remain integer `*Minor` (e.g., 1 BDT = 100 minor units; `pricePerKgMinor`, `finalFeeMinor`, `amountMinor`). Stripe remains the confirmed payment provider: live/test Stripe operations still require a Stripe-supported-country entity/account because Stripe does not support Bangladesh-registered merchant accounts (`§2.2`); BDT charges on such an account convert to its settlement currency. No local-provider substitution is approved (would require a new ADR). Docs updated: SRS §1.3/§3.6, WORKFLOW §5–§6, API §1.5/§2 examples, DATABASE §1/§4/§5.1, ARCHITECTURE §10.1/§11, SECURITY §5/§9, PRD GAP-10/GAP-15/assumptions, ROADMAP OD-03/P12/P16, AGENTS/README/.env.example. Phases affected: P12, P16.
+
+### 2.2 OD-03 — Payment provider viability & platform currency (currency resolved: BDT)
 
 | ID | Decision | Status | Affected docs | Gate |
 |---|---|---|---|---|
-| OD-03 | Payment-provider availability for a Bangladesh-based business and the platform currency | **Open — deferred (2026-12-17).** User instructed: do not finalize USD; verify payment-provider availability for a Bangladesh-based business and clarify currency/provider implications. | SRS §3.6, WORKFLOW §5–§6, API §1.5/§5, DATABASE §1/§3.6–3.7, ARCHITECTURE §10.1, SECURITY §5/§9, PRD GAP-10/GAP-15/assumptions, ROADMAP P12/P16 | P12 (checkout implementation) and P16 (live deployment); P01/P02 must not hardcode/default a currency |
+| OD-03 | Payment-provider availability for a Bangladesh-based business and the platform currency | **Currency resolved (2026-12-17): BDT (`bdt`), integer minor units, 100 poisha = 1 BDT.** Stripe remains the confirmed stack; a supported-country entity/account is still required for Stripe test/live operations. | SRS §3.6, WORKFLOW §5–§6, API §1.5/§5, DATABASE §1/§4/§5.1, ARCHITECTURE §10.1, SECURITY §5/§9, PRD GAP-10/GAP-15/assumptions, ROADMAP P12/P16 | P12 (checkout/webhook/verify implementation; mocked Stripe tests use BDT), P16 (live/test-mode Stripe keys require a supported-country account) |
 
 **Verified findings (2026-12-17; public Stripe documentation):**
 
@@ -183,7 +185,7 @@ This file records (1) accepted architecture decisions (ADRs) that bind implement
 - **Currency support.**
   - **BDT (Bangladeshi taka):** Stripe's Supported currencies page (https://docs.stripe.com/currencies) lists BDT among supported presentment currencies (two-decimal; minor unit paisa), and its per-country presentment table included `bdt` for every listed supported account country (including US) when retrieved on 2026-12-17. A supported-country Stripe account can therefore present/charge in BDT; this does **not** create a Bangladesh merchant account or BDT settlement to a Bangladesh bank. By default Stripe converts BDT charges into the account's settlement currency (e.g., USD); charge minimums/limits and account eligibility must be verified in Stripe docs/dashboard before enabling.
   - **USD:** supported as presentment and settlement currency for a US account; simplest and matches the account's settlement currency.
-- **Bottom line:** keeping the assignment-mandated Stripe integration requires a Stripe-supported-country business entity/account. The platform currency can be finalized only together with that choice. Live Stripe deployment is blocked for a Bangladesh-registered business until OD-03 is resolved, and P12 payment implementation (test or live) is gated by this decision. Unit tests with mocked Stripe are unaffected.
+- **Bottom line (verified 2026-12-17):** keeping the assignment-mandated Stripe integration requires a Stripe-supported-country business entity/account. Live Stripe operations remain blocked for a Bangladesh-registered business without such an account. The currency portion was resolved on 2026-12-17 as **BDT (`bdt`)**, stored in integer minor units with 100 poisha = 1 BDT; the supported-country account requirement remains an operational prerequisite for Stripe test/live keys. Unit tests with mocked Stripe are unaffected.
 
 **Options for user decision:**
 
@@ -193,23 +195,30 @@ This file records (1) accepted architecture decisions (ADRs) that bind implement
 | **B. Bangladesh-registered business + local provider** (e.g., SSLCOMMERZ/bKash/Nagad/aamarPay/ShurjoPay — to be evaluated) | Opens a local BDT merchant account, but **drops the assignment-mandated Stripe integration** unless the instructor approves the substitution in writing | Likely BDT; same minor-unit model | High: requires a new ADR; rewrite `WORKFLOW §6`, `API #20–22`, `DATABASE §5`, `SECURITY §5`, `ARCHITECTURE §10.1`, payment UI/flows and tests |
 | **C. Stripe test mode only for the assignment demo** (test account tied to a supported-country entity, e.g., provided by team/instructor/Atlas) | Demonstrates the Stripe integration for grading only; does not give a Bangladesh business live payment acceptance | Test-mode USD or BDT presentment | None; document the limitation in README/submission |
 
-**Decision needed from user:** (1) provider/entity path (A, B, or C/other), and (2) platform currency if A or C (`usd` or `bdt` presentment). No currency default is finalized or hardcoded in code, seed data, or contracts while OD-03 remains open.
+**Resolution (2026-12-17):** User decided the platform currency is **BDT (Bangladeshi taka)**, stored as integer minor units with **100 poisha = 1 BDT** (`bdt` lowercase ISO-4217; `STRIPE_CURRENCY=bdt`, required from env with no default). Stripe remains the confirmed stack; no local-provider substitution is approved. Options A/B/C above remain historical context for the supported-country account/entity prerequisite: Stripe test-mode/live credentials still require a supported-country Stripe account (e.g., option A or C). Automated P12 tests use mocked Stripe with BDT values; no code may assume USD or any other currency.
 
 ---
 
-## 3. Planning Verification Notes (Better Auth)
+## 3. Better Auth Verification Notes (`better-auth@1.7.30`)
 
-Recorded from reviewing Better Auth documentation/source during planning; **not** a substitute for Phase 03 verification against the pinned version:
+**Verified 2026-12-17 during Stage 2 implementation** against the pinned `better-auth@1.7.30` package, using memory-adapter tests plus `apps/web/scripts/verify-auth-mongo.ts` on an isolated real-MongoDB database (temp DB dropped afterward):
 
-1. MongoDB adapter (`mongodbAdapter`) defaults to ObjectId ids and model-named collections (`user`, `session`, `account`, `verification`); JWT plugin adds `jwks`. Database name comes from the Mongo client connection (`MONGODB_DB`); do not configure a different `modelName` that would split naming.
-2. The admin plugin adds `role`, `banned`, `banReason`, `banExpires` to `user` (inputs not accepted from clients) and `impersonatedBy` to `session`. Default public role is configured via `admin({ defaultRole: "customer" })`; ensure no client can set role at signup.
-3. The JWT plugin exposes `/api/auth/token` and `/api/auth/jwks`; configured with EdDSA signing, issuer/audience = `BETTER_AUTH_URL`, 15-minute expiration. The `sub` claim is the user id; `definePayload` adds safe display claims but authorization uses DB-loaded role.
-4. `auth.api.createUser` called server-side without request headers runs in trusted mode; it hashes the password, enforces email uniqueness, and applies the role field. This is the basis for operator creation via the bridge and admin creation in bootstrap.
-5. `phone` is not a built-in Better Auth user field in the reviewed version; it is planned as a `user.additionalFields.phone` (`required: false`, `input: true`). Re-verify how `additionalFields` are passed by sign-up, Google OAuth, and `createUser` in the pinned version; adapt the bridge/bootstrap/profile flow if the API shape differs.
-6. `account.accountLinking` defaults and Google email verification behavior must be verified so unverified provider emails cannot take over an existing account. If defaults are unsafe, configure stricter linking (requires ADR/security update).
-7. Passing the Mongo client to the adapter enables transactions on replica sets; our design does not require them (AD-13). Keep the adapter configuration consistent across web and scripts.
+1. **Adapter/collections/ids:** `mongodbAdapter(client.db(MONGODB_DB), { client })` keeps ObjectId ids (24-hex strings) and model-named collections (`user`, `session`, `account`, `verification`, plus `jwks` from the JWT plugin). Adapter auto-creates the unique email index on `user` (verified name `user_email_uidx`); raw duplicate email insert fails with E11000 and duplicate signup returns `422 USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL` case-insensitively.
+2. **Admin plugin field protection (verified deviation in detail):** `role`, `banned`, `banReason`, `banExpires` are `input: false`.
+   - Public create/signup supplying `role`, `banReason`, or `banExpires` fails with `400 FIELD_NOT_ALLOWED`.
+   - `banned` has a schema default (`false`), so supplying `banned: true` on public create is **ignored and stored as `false`** (it does not error).
+   - `update-user` supplying `role`, `banned: true`, or other admin-plugin fields fails with `400 FIELD_NOT_ALLOWED`; stored values are unchanged.
+   - Application defense in depth: `databaseHooks.user.create.before` forces `role: "customer"`, `banned: false`, `banReason: null`, `banExpires: null`, and trims `name` for public email signup (`/sign-up/email`) and OAuth callback creation (`/callback/*`). Trusted server-side `createUser` bypasses this hook.
+3. **`phone` additional field:** `user.additionalFields.phone = { type: "string", required: false, input: true, validator: { input: phoneSchema } }` works for signup, `update-user`, and trusted `createUser`.
+   - A `hooks.before` check on `/sign-up/email` validates the registration with shared `registerSchema`: missing/empty phone returns `400 PHONE_REQUIRED`; invalid values return `400 VALIDATION_ERROR`.
+   - `update-user` updates `phone` when valid and rejects invalid phone with `400 VALIDATION_ERROR`; Omitting `phone` remains valid for Google/trusted accounts (stored `null`), and customers complete it later via `/complete-profile` (OD-04).
+4. **Trusted user creation:** `auth.api.createUser` called server-side without request headers runs trusted. Better Auth's admin-plugin TypeScript narrows `role` to `"user" | "admin"`, but runtime accepts arbitrary role strings; `identity-admin.ts` wraps it with strict Zod validation (`operator`/`admin` only) and maps duplicate-email errors to `IdentityEmailTakenError` (`EMAIL_TAKEN`). `operator`/`admin` roles persist correctly and created users can sign in.
+5. **Account linking (deviation/hardening):** `account.accountLinking` is set to `{ enabled: true, disableImplicitLinking: true }` so OAuth sign-in never implicitly merges/link-takes-over an existing account by email. Returning Google users match their linked `account` provider id; a new Google user creates its own `user` row (forced customer, phone optional). Explicit linking is not exposed.
+6. **JWT/JWKS plugin:** `/api/auth/token` requires a session and returns `{ token }`; `/api/auth/jwks` returns public keys only (`alg: EdDSA`, `kty: OKP`, `crv: Ed25519`, no private `d`). Issuer and audience are `BETTER_AUTH_URL`; expiry is 15 minutes (900 s). `definePayload` adds `id`, `role`, `name`, `email` claims alongside `sub`/`iat`/`exp`/`iss`/`aud`; wrong-audience verification fails; `jwks` private keys are stored encrypted/managed in the `jwks` collection.
+7. **Plugin typing:** plugins are passed through a `tuple(...)` helper to preserve Better Auth inference (needed so `session.user.role` and `admin.createUser` typecheck without weakening `any`); `nextCookies()` remains last. Route handler uses `toNextJsHandler(auth)` at `apps/web/src/app/api/auth/[...all]/route.ts`.
+8. **Next route handlers / scripts:** server-only `auth.ts` is never imported by scripts; `createMongoAuth` reuses the same options builder with a script-owned `MongoClient`. Scripts validate env via `parseAuthEnv` and use `ADMIN_*` only in the bootstrap script.
 
-If any verified fact differs, document the deviation here and in the affected docs before implementing dependent features.
+Any future Better Auth upgrade must re-run `npm --workspace=@greencycle/web run test` and `npm --workspace=@greencycle/web run verify:auth`, and update this section if behavior changes.
 
 ---
 

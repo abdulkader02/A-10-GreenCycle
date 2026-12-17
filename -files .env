@@ -1,0 +1,57 @@
+warning: in the working copy of 'packages/shared/src/schemas.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/packages/shared/src/schemas.ts b/packages/shared/src/schemas.ts[m
+[1mindex 61b45c4..4d0a097 100644[m
+[1m--- a/packages/shared/src/schemas.ts[m
+[1m+++ b/packages/shared/src/schemas.ts[m
+[36m@@ -52,6 +52,51 @@[m [mexport const phoneSchema = z[m
+   .max(20, "Phone number is too long")[m
+   .regex(/^[+\d\s()-]+$/, "Invalid phone number format");[m
+ [m
+[32m+[m[32m// ============================================================================[m
+[32m+[m[32m// Authentication (never accepts role, banned, or other server-owned fields)[m
+[32m+[m[32m// ============================================================================[m
+[32m+[m[32mexport const emailSchema = z[m
+[32m+[m[32m  .string()[m
+[32m+[m[32m  .trim()[m
+[32m+[m[32m  .toLowerCase()[m
+[32m+[m[32m  .email("Enter a valid email address")[m
+[32m+[m[32m  .max(254, "Email is too long");[m
+[32m+[m
+[32m+[m[32mexport const passwordSchema = z[m
+[32m+[m[32m  .string()[m
+[32m+[m[32m  .min(8, "Password must be at least 8 characters")[m
+[32m+[m[32m  .max(128, "Password must be at most 128 characters");[m
+[32m+[m
+[32m+[m[32mexport const registerSchema = z[m
+[32m+[m[32m  .object({[m
+[32m+[m[32m    name: z[m
+[32m+[m[32m      .string()[m
+[32m+[m[32m      .trim()[m
+[32m+[m[32m      .min(2, "Name must be at least 2 characters")[m
+[32m+[m[32m      .max(100, "Name must be at most 100 characters"),[m
+[32m+[m[32m    email: emailSchema,[m
+[32m+[m[32m    phone: phoneSchema,[m
+[32m+[m[32m    password: passwordSchema,[m
+[32m+[m[32m  })[m
+[32m+[m[32m  .strict();[m
+[32m+[m
+[32m+[m[32mexport const loginSchema = z[m
+[32m+[m[32m  .object({[m
+[32m+[m[32m    email: emailSchema,[m
+[32m+[m[32m    password: z.string().min(1, "Password is required").max(128, "Password is too long"),[m
+[32m+[m[32m  })[m
+[32m+[m[32m  .strict();[m
+[32m+[m
+[32m+[m[32mexport const completeProfilePhoneSchema = z[m
+[32m+[m[32m  .object({[m
+[32m+[m[32m    phone: phoneSchema,[m
+[32m+[m[32m  })[m
+[32m+[m[32m  .strict();[m
+[32m+[m
+[32m+[m[32mexport type RegisterInput = z.infer<typeof registerSchema>;[m
+[32m+[m[32mexport type LoginInput = z.infer<typeof loginSchema>;[m
+[32m+[m[32mexport type CompleteProfilePhoneInput = z.infer<typeof completeProfilePhoneSchema>;[m
+[32m+[m
+ // ============================================================================[m
+ // User Profile (never accepts role, banned, or password fields)[m
+ // ============================================================================[m

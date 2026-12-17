@@ -2,7 +2,7 @@
 
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT); Stripe test/live requires a supported-country account
 **Version:** 1.1 (2026-12-17)
 
 ---
@@ -416,8 +416,8 @@ Response policy: resource missing → 404; exists but caller lacks ownership →
 ## 10. External Service Integrations
 
 ### 10.1 Stripe
-- SDK server-side only in Express; `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY`. `STRIPE_CURRENCY` is required from env with **no default**; its value is **not finalized** (OD-03 open — `DECISIONS.md §2.2`).
-- **Account/currency eligibility (OD-03 open):** Stripe does not support Bangladesh-based merchant accounts. Live use requires a Stripe-supported-country entity/account (e.g., US company via Stripe Atlas, subject to approval/cost/tax obligations) and a user-finalized platform currency (USD, or BDT presentment with conversion to the account's settlement currency; BDT payout to a Bangladesh bank is not available for standard Stripe accounts). Checkout/webhook contracts below remain Stripe-based per the confirmed stack; live Stripe deployment is blocked until OD-03 is resolved.
+- SDK server-side only in Express; `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY=bdt`. Platform currency is finalized as **BDT (Bangladeshi taka)** — lowercase ISO-4217 `bdt`, integer minor units with **100 poisha = 1 BDT** (OD-03 resolved 2026-12-17; `DECISIONS.md §2.2`). `STRIPE_CURRENCY` is required from env with **no fallback/default in code**.
+- **Account/currency eligibility (OD-03):** Currency is resolved as BDT; Stripe remains the confirmed provider. Stripe does not support Bangladesh-based merchant accounts, so Stripe test-mode/live operations require a Stripe-supported-country entity/account (e.g., US company via Stripe Atlas, subject to approval/cost/tax obligations; BDT presentment charges convert to the account's settlement currency; no BDT payout to a Bangladesh bank for standard accounts). Checkout/webhook contracts remain Stripe-based per the confirmed stack. No local-provider substitution is approved (would require a new ADR + contract rewrite).
 - Stripe Checkout hosted session (redirect) per assignment; amounts from DB; metadata requestId; webhook raw-body verification; retrieval in verify endpoint; reconciliation algorithm in WORKFLOW.md.
 - Webhook route mounted before JSON parser; returns 2xx only after processing/dedupe; retries safe.
 - No Stripe customer objects/refunds/subscriptions required.
@@ -454,7 +454,7 @@ Response policy: resource missing → 404; exists but caller lacks ownership →
 - `apps/web` → Vercel (or Node host supporting Next.js) at `WEB_URL` / `BETTER_AUTH_URL`.
 - `apps/api` → Render/Railway/Fly/VPS Node service at `API_URL`, CORS origin `WEB_URL`, outbound access to web `/api/auth/jwks` and `/api/internal/identity/*`, Stripe, ImgBB, Gemini.
 - MongoDB → Atlas (replica set) with separate DB name per environment; IP access configured for both services.
-- Env sets: web (`MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, Google creds, `INTERNAL_API_SECRET`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WEB_URL`, site contact/social config) and api (`PORT`, `NODE_ENV`, `MONGODB_URI`, `MONGODB_DB`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL?`, `INTERNAL_API_URL`, `INTERNAL_API_SECRET`, Stripe keys + required `STRIPE_CURRENCY` with no default [value pending OD-03], Gemini key/model, `IMGBB_API_KEY`, upload limits).
+- Env sets: web (`MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, Google creds, `INTERNAL_API_SECRET`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WEB_URL`, site contact/social config) and api (`PORT`, `NODE_ENV`, `MONGODB_URI`, `MONGODB_DB`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL?`, `INTERNAL_API_URL`, `INTERNAL_API_SECRET`, Stripe keys + required `STRIPE_CURRENCY=bdt` with no default [BDT, 100 poisha = 1 BDT], Gemini key/model, `IMGBB_API_KEY`, upload limits).
 - HTTPS everywhere; secure cookies in production.
 - Deployment steps and demo data in `ROADMAP.md` Phase 16.
 

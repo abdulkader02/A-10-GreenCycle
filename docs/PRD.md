@@ -3,7 +3,7 @@
 **Project:** GreenCycle — Smart Waste Collection & Recycling Platform
 **Assignment:** Assignment 10 (CAT_0014) — `Assignment-10_CAT_0014.pdf`
 **Phase:** 00 — Requirement Analysis & Engineering Planning
-**Status:** Planning baseline — awaiting approval (OD-03 open)
+**Status:** Planning baseline approved for implementation — OD-03 currency resolved (BDT)
 **Version:** 1.1 (2026-12-17)
 
 ---
@@ -345,7 +345,7 @@ Priority: **M** mandatory, **C** challenge, **S** submission, **R** recommendati
 
 ## 8. Requirement Gaps, Contradictions & Interpretations
 
-The PDF leaves some details unspecified or in tension. Each item is resolved as a documented decision/assumption in `docs/DECISIONS.md`; resolved ODs are recorded with dates there, and **OD-03** (payment provider/entity viability and currency) remains open pending user decision (`DECISIONS.md §2.2`).
+The PDF leaves some details unspecified or in tension. Each item is resolved as a documented decision/assumption in `docs/DECISIONS.md`; resolved ODs are recorded with dates there. **OD-03 currency** is resolved (2026-12-17: **BDT**, integer minor units with 100 poisha = 1 BDT); the Stripe supported-country entity/account requirement remains an operational prerequisite for Stripe test/live keys (`DECISIONS.md §2.2`).
 
 | ID | Gap / tension | Planned resolution |
 |---|---|---|
@@ -358,12 +358,12 @@ The PDF leaves some details unspecified or in tension. Each item is resolved as 
 | GAP-07 | Registration requires phone; Google sign-in may not provide phone. | Email/password registration requires phone; Google-created accounts may omit phone at sign-up, but Customer must complete a valid phone in `/dashboard/profile` before submitting a pickup request. `/dashboard/request-pickup` gates the form with a profile link; Express returns 400 `VALIDATION_ERROR` (details path `profile.phone`) if still missing/invalid (OD-04 resolved 2026-12-17). |
 | GAP-08 | Notification list is described as examples ("Examples:"). | Define explicit notification trigger matrix in `WORKFLOW.md`; in-app only. |
 | GAP-09 | Stack lists optional Motion; user confirmed Tailwind + shadcn/ui only. | Use CSS/Tailwind transitions; no Motion dependency (AD-14). |
-| GAP-10 | Payment currency is unspecified. | Store integer minor units; single env-configured currency (`STRIPE_CURRENCY`, required, no default). **Currency value not finalized — OD-03 open**: Stripe does not support Bangladesh-based merchant accounts; provider/entity path (supported-country Stripe entity vs local provider only with instructor approval) and USD vs BDT presentment implications are documented in `DECISIONS.md §2.2`. |
+| GAP-10 | Payment currency is unspecified. | **Resolved 2026-12-17 (OD-03): platform currency is BDT (Bangladeshi taka)**, stored as integer minor units with **100 poisha = 1 BDT** (two-decimal minor unit; lowercase `bdt` in stored snapshots/JSON/env). Single env-configured currency (`STRIPE_CURRENCY=bdt`, required, no fallback/default in code). Stripe remains the confirmed stack; Stripe does not support Bangladesh-based merchant accounts, so test/live Stripe operations require a supported-country entity/account (`DECISIONS.md §2.2`). |
 | GAP-11 | "Reject before collection starts", "cancel before collection" — exact allowed statuses implied, not enumerated. | Customer cancel and Admin cancel allowed in `REQUESTED`, `APPROVED`, `SCHEDULED`; Admin reject allowed only in `REQUESTED` (APPROVED/SCHEDULED/later → 409 `INVALID_STATE`; after approval Admin cancels instead). No operator is assigned in REQUESTED, so reject notifies Customer only (OD-05 resolved 2026-12-17). |
 | GAP-12 | "Pending Requests" and "Collected Requests" card definitions are ambiguous. | Explicit metric definitions in `WORKFLOW.md §9` (OD-06 resolved 2026-12-17). |
 | GAP-13 | Pickup time slots not defined. | Shared fixed enum: `MORNING_09_12`, `AFTERNOON_12_15`, `EVENING_15_18` (OD-07 resolved 2026-12-17). |
 | GAP-14 | "Deactivate categories already used in collection records" — meaning of "used". | Used = referenced by any request (any status); delete blocked, deactivate offered (AD-17). |
-| GAP-15 | Stack says choose one of SSLCommerz or Stripe. | Stripe confirmed by user; no second gateway. **OD-03 open:** live Stripe requires a supported-country business entity/account (Bangladesh is not a supported Stripe account country); provider/entity and currency decision pending (`DECISIONS.md §2.2`). |
+| GAP-15 | Stack says choose one of SSLCommerz or Stripe. | Stripe confirmed by user; no second gateway and no local-provider substitution without instructor approval + new ADR. **OD-03 currency resolved 2026-12-17 (BDT)**; Stripe does not support Bangladesh-registered merchant accounts, so Stripe test/live operations still require a supported-country business entity/account (`DECISIONS.md §2.2`). |
 | GAP-16 | Request status `PAID` AND payment status `PAID` both listed. | Explicitly separate fields; both set `PAID` after verified payment; never merged (FR-WF-03/04). |
 | GAP-17 | No refund flow or payment failure handling details beyond retry. | Stripe Checkout attempt model; failed/cancelled/expired attempts recorded FAILED; retry allowed; no refunds implemented (not required). |
 | GAP-18 | Public "How It Works" order says "operator collects" then "customer pays" — matches actual status order (collection before payment). | Kept as written. |
@@ -392,13 +392,13 @@ Detailed in `docs/WORKFLOW.md`; single source for implementation and tests.
 
 ## 10. Assumptions
 
-- Single platform currency configured by environment (`STRIPE_CURRENCY`, required, no default). **Currency value is not finalized** — OD-03 open (`DECISIONS.md §2.2`). Payments use Stripe per the confirmed stack; because a Bangladesh-registered business cannot open a standard Stripe account, live deployment requires resolving a supported-country entity/account and currency first.
+- Single platform currency is **BDT (Bangladeshi taka)**, configured by environment (`STRIPE_CURRENCY=bdt`, required, no fallback/default in code) and stored as integer minor units with **100 poisha = 1 BDT** (OD-03 resolved 2026-12-17). Payments use Stripe per the confirmed stack; because a Bangladesh-registered business cannot open a standard Stripe account, Stripe test/live operations require a supported-country entity/account (`DECISIONS.md §2.2`).
 - Single waste-management company (one Admin role, many Admins technically allowed via DB state but bootstrap creates one; no Admin management UI required).
 - Uploads are single-image per slot: category image, profile image, each waste item image, collection proof image.
 - Weights are kilograms with up to 3 decimal places; money stored as integer minor units.
 - Notification delivery is in-app only (DB + REST fetch); no email/SMS/push.
 - No real-time updates (no WebSockets/polling required beyond fetch/refetch).
-- Deployment providers chosen in Phase 16 (OD-12 resolved 2026-12-17; live Stripe subject to OD-03); architecture supports typical serverless/container hosts.
+- Deployment providers chosen in Phase 16 (OD-12 resolved 2026-12-17; Stripe test/live keys require a supported-country account; OD-03 currency resolved BDT); architecture supports typical serverless/container hosts.
 - English UI only.
 
 ---
@@ -443,7 +443,7 @@ The product is acceptable when:
 2. All three role journeys work end-to-end: Customer request → Admin approve/assign → Operator schedule/collect/confirm fee → Customer pays via Stripe → Operator records recycling → Operator marks complete → Customer/Admin see recycling summary.
 3. Negative/security cases hold: unauthorized/forbidden redirects, cross-user data isolation, duplicate payment prevention, tampered webhook rejection, invalid recycling sum rejection, delete guards, inactive category/area/operator rules.
 4. All submission artifacts (SUB-01..04) are provided.
-5. Decision records OD-01..OD-12 are resolved before the phase that needs them: as of 2026-12-17 all are resolved except **OD-03** (payment provider/entity viability for a Bangladesh-based business and platform currency), which must be resolved before P12/live deployment.
+5. Decision records OD-01..OD-12 are recorded in `docs/DECISIONS.md` and resolved before the phase that needs them: as of 2026-12-17 OD-01, OD-02 and OD-04..OD-12 are resolved, and the OD-03 currency decision is **BDT** (100 poisha = 1 BDT); Stripe test/live operations still require a supported-country entity/account (`DECISIONS.md §2.2`).
 
 <!-- END -->
 
