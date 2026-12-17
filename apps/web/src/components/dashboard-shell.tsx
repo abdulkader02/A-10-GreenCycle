@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Leaf, LayoutDashboard, Menu, Shield, Truck, UserCircle2 } from "lucide-react";
+import { LayoutDashboard, Leaf, MapPinned, Menu, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 type DashboardRole = "customer" | "operator" | "admin";
@@ -14,7 +14,7 @@ interface DashboardShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" }>> = {
+const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" }>> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
   ],
@@ -23,11 +23,17 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   ],
   admin: [
     { href: "/admin/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/admin/categories", label: "Categories", icon: "categories" },
+    { href: "/admin/areas", label: "Service Areas", icon: "areas" },
+    { href: "/admin/recycling-centers", label: "Recycling Centers", icon: "centers" },
   ],
 };
 
-function NavIcon({ name }: { name: "dashboard" | "profile" }) {
+function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" }) {
   if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
+  if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
+  if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
+  if (name === "centers") return <Recycle className="h-4 w-4" aria-hidden="true" />;
   return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
 }
 

@@ -11,6 +11,10 @@ import {
 } from "./middleware/auth.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFoundHandler } from "./middleware/notFound.js";
+import { createUploadsRouter } from "./modules/uploads/uploads.routes.js";
+import { createCategoriesRouter } from "./modules/categories/categories.routes.js";
+import { createAreasRouter } from "./modules/areas/areas.routes.js";
+import { createRecyclingCentersRouter } from "./modules/recycling-centers/recycling-centers.routes.js";
 
 export interface AppAuth {
   requireAuth: RequestHandler;
@@ -53,6 +57,11 @@ export function createApp(options: CreateAppOptions): Express {
       db: getDbStatus(),
     });
   });
+
+  app.use(createUploadsRouter(auth));
+  app.use(createCategoriesRouter(auth));
+  app.use(createAreasRouter(auth));
+  app.use(createRecyclingCentersRouter(auth));
 
   options.configureRoutes?.(app, auth);
 
