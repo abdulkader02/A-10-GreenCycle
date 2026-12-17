@@ -2,7 +2,7 @@ import { createLocalJWKSet, jwtVerify } from "jose";
 import { betterAuth } from "better-auth";
 import { memoryAdapter } from "better-auth/adapters/memory";
 import { isAPIError } from "better-auth/api";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseAuthEnv } from "../src/lib/auth-env.js";
 import { beforePublicUserCreate, buildAuthOptions } from "../src/lib/auth-options.js";
 import { createTrustedUser, IdentityEmailTakenError } from "../src/lib/identity-admin.js";
@@ -384,5 +384,55 @@ describe("JWT plugin + JWKS for Express verification", () => {
         algorithms: ["EdDSA"],
       }),
     ).rejects.toThrow();
+  });
+});
+
+describe("banned user sign-in", () => {
+  it("rejects sign-in for a banned account", async () => {
+    const { auth, db } = createTestAuth();
+    const signup = await request(auth, "/sign-up/email", { body: validRegistration });
+    expect(signup.status).toBe(200);
+    // Ban the user in the memory DB.
+    const user = (db.user as Array<Record<string, unknown>>)[0];
+    expect(user).toBeTruthy();
+    if (!user) throw new Error("expected user");
+    user.banned = true;
+    user.banReason = "Deactivated by admin";
+    user.banExpires = null;
+
+    const login = await request(auth, "/sign-in/email", {
+      body: { email: validRegistration.email, password: validRegistration.password },
+    });
+    const body = (await login.json().catch(() => ({}))) as { code?: string; message?: string };
+    // Better Auth rejects banned users.
+    expect([401, 403]).toContain(login.status);
+    expect(String(body.code ?? body.message ?? "").toLowerCase()).toContain("banned");
+  });
+});
+
+describe("trusted operator creation safety", () => {
+  it("does not write password to console logs", async () => {
+    const { auth } = createTestAuth();
+    const password = "TempOperatorPass!123";
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await createTrustedUser(auth, {
+        name: "Operator One",
+        email: "operator1@example.com",
+        password,
+        phone: "+8801812345678",
+        role: "operator",
+      });
+      const all = [...logSpy.mock.calls, ...warnSpy.mock.calls, ...errorSpy.mock.calls]
+        .flat()
+        .map((v) => String(v));
+      expect(all.some((line) => line.includes(password))).toBe(false);
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
   });
 });

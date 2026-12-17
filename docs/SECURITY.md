@@ -126,6 +126,7 @@ No internal secret bridge is used.
 - Use trusted Better Auth server APIs / narrow identity service helpers only; never expose Better Auth admin endpoints to the browser for these operations.
 - Restrict fields strictly: create operator only with allowed role `operator`; profile updates whitelist `name/phone/image`; never allow role/email/password/banned escalation from client input.
 - Deactivate/activate target operator users only; delete target operator users only after the documented unused-request-reference check passes (409 `OPERATOR_IN_USE` otherwise).
+- Operator delete uses an Express read-only usage check (`GET /api/admin/operators/:id/usage`, source of truth) called by the Next.js admin server action immediately before identity delete. **Known race window:** a request/payment may be created between the usage check and delete (no cross-service transaction). Stage 9/10 must not assume this window is closed; add a stronger guard/transaction if deletion contention becomes possible.
 - Bootstrap admin creation remains server-side script only (idempotent), never an HTTP route.
 
 ---

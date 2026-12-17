@@ -17,15 +17,18 @@ interface DashboardShellProps {
 const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" }>> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/dashboard/profile", label: "Profile", icon: "profile" },
   ],
   operator: [
     { href: "/operator/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/operator/profile", label: "Profile", icon: "profile" },
   ],
   admin: [
     { href: "/admin/dashboard", label: "Overview", icon: "dashboard" },
     { href: "/admin/categories", label: "Categories", icon: "categories" },
     { href: "/admin/areas", label: "Service Areas", icon: "areas" },
     { href: "/admin/recycling-centers", label: "Recycling Centers", icon: "centers" },
+    { href: "/admin/operators", label: "Operators", icon: "profile" },
   ],
 };
 

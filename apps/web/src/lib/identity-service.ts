@@ -10,11 +10,20 @@ const globalForIdentity = globalThis as typeof globalThis & {
   __greenCycleIdentityMongoClient?: MongoClient;
 };
 
-export function getIdentityAdminService() {
+function getIdentityDeps() {
   const env = getAuthEnv();
   const client = globalForIdentity.__greenCycleIdentityMongoClient ?? new MongoClient(env.MONGODB_URI);
   globalForIdentity.__greenCycleIdentityMongoClient = client;
   const auth = createMongoAuth(env, client);
   const store = createMongoIdentityStore(client.db(env.MONGODB_DB));
+  return { auth, store };
+}
+
+export function getIdentityAdminService() {
+  const { auth, store } = getIdentityDeps();
   return createIdentityAdminService({ auth, store });
+}
+
+export function getIdentityStore() {
+  return getIdentityDeps().store;
 }
