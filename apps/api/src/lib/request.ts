@@ -33,7 +33,7 @@ export function pickAllowedFields<T extends Record<string, unknown>>(
   return out;
 }
 
-export function parsePagination(query: Record<string, unknown>) {
+export function parsePagination(query: Record<string, unknown>, maxLimit: number = LIMITS.PAGINATION_MAX_LIMIT) {
   const pageRaw = query.page == null ? "1" : String(query.page);
   const limitRaw = query.limit == null ? String(LIMITS.PAGINATION_DEFAULT_LIMIT) : String(query.limit);
   const page = Number(pageRaw);
@@ -41,8 +41,8 @@ export function parsePagination(query: Record<string, unknown>) {
   if (!Number.isInteger(page) || page < 1) {
     throw new AppError(400, "VALIDATION_ERROR", "page must be an integer >= 1");
   }
-  if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.PAGINATION_MAX_LIMIT) {
-    throw new AppError(400, "VALIDATION_ERROR", `limit must be an integer between 1 and ${LIMITS.PAGINATION_MAX_LIMIT}`);
+  if (!Number.isInteger(limit) || limit < 1 || limit > maxLimit) {
+    throw new AppError(400, "VALIDATION_ERROR", `limit must be an integer between 1 and ${maxLimit}`);
   }
   return { page, limit, skip: (page - 1) * limit };
 }

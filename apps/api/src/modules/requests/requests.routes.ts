@@ -1,11 +1,24 @@
 import { Router } from "express";
-import { REQUEST_STATUSES } from "@greencycle/shared";
+import { PAYMENT_STATUSES, REQUEST_STATUSES } from "@greencycle/shared";
 import type { AppAuth } from "../../app.js";
 import { AppError, sendSuccess } from "../../lib/errors.js";
 import { parsePagination, parseSearch, parseSort } from "../../lib/request.js";
-import { cancelCustomerRequest, createRequestForCustomer, getCustomerRequestById, listCustomerRequests } from "./requests.service.js";
+import {
+  approveAdminRequest,
+  cancelAdminRequest,
+  cancelCustomerRequest,
+  createRequestForCustomer,
+  getAdminRequestById,
+  getCustomerRequestById,
+  listAdminRequests,
+  listCustomerRequests,
+  parseBoundedSearch,
+  reassignAdminRequest,
+  rejectAdminRequest,
+} from "./requests.service.js";
 
-const SORT_FIELDS = ["createdAt", "status", "pickup.preferredDate"] as const;
+const CUSTOMER_SORT_FIELDS = ["createdAt", "status", "pickup.preferredDate"] as const;
+const ADMIN_SORT_FIELDS = ["createdAt", "pickup.preferredDate", "updatedAt", "requestNumber"] as const;
 
 export function createRequestsRouter(auth: AppAuth): Router {
   const router = Router();
@@ -21,7 +34,7 @@ export function createRequestsRouter(auth: AppAuth): Router {
     try {
       const { page, limit } = parsePagination(req.query as Record<string, unknown>);
       const search = parseSearch((req.query as Record<string, unknown>).search);
-      const sort = parseSort(req.query as Record<string, unknown>, SORT_FIELDS, "createdAt", "desc");
+      const sort = parseSort(req.query as Record<string, unknown>, CUSTOMER_SORT_FIELDS, "createdAt", "desc");
       const statusRaw = (req.query as Record<string, unknown>).status;
       let status: string | undefined;
       if (statusRaw != null && statusRaw !== "") {
@@ -47,6 +60,63 @@ export function createRequestsRouter(auth: AppAuth): Router {
   router.post("/api/customer/requests/:id/cancel", auth.requireAuth, auth.requireRole("customer"), async (req, res, next) => {
     try {
       const doc = await cancelCustomerRequest({ customerId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  // Admin requests
+  router.get("/api/admin/requests", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const q = req.query as Record<string, unknown>;
+      const { page, limit } = parsePagination(q, 50);
+      const search = parseBoundedSearch(q.search);
+      const status = q.status == null || q.status === "" ? undefined : String(q.status);
+      if (status && !REQUEST_STATUSES.includes(status as (typeof REQUEST_STATUSES)[number])) {
+        throw new AppError(400, "VALIDATION_ERROR", "Invalid status filter");
+      }
+      const paymentStatus = q.paymentStatus == null || q.paymentStatus === "" ? undefined : String(q.paymentStatus);
+      if (paymentStatus && !PAYMENT_STATUSES.includes(paymentStatus as (typeof PAYMENT_STATUSES)[number])) {
+        throw new AppError(400, "VALIDATION_ERROR", "Invalid paymentStatus filter");
+      }
+      const sort = parseSort(q, ADMIN_SORT_FIELDS, "createdAt", "desc");
+      const sortBy = Object.keys(sort)[0] ?? "createdAt";
+      const sortOrder = sort[sortBy] === 1 ? "asc" : "desc";
+      const result = await listAdminRequests({ page, limit, search, status, paymentStatus, sortBy, sortOrder });
+      sendSuccess(res, result.items, 200, result.meta);
+    } catch (err) { next(err); }
+  });
+
+  router.get("/api/admin/requests/:id", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const doc = await getAdminRequestById(String(req.params.id));
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/admin/requests/:id/approve", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const doc = await approveAdminRequest({ adminId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/admin/requests/:id/reject", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const doc = await rejectAdminRequest({ adminId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/admin/requests/:id/reassign", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const doc = await reassignAdminRequest({ adminId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/admin/requests/:id/cancel", auth.requireAuth, auth.requireRole("admin"), async (req, res, next) => {
+    try {
+      const doc = await cancelAdminRequest({ adminId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
       sendSuccess(res, doc);
     } catch (err) { next(err); }
   });

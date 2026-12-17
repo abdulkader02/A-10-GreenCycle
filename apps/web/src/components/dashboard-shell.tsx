@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { ClipboardList, LayoutDashboard, Leaf, MapPinned, Menu, PlusCircle, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
+import { Bell, ClipboardList, LayoutDashboard, Leaf, MapPinned, Menu, PlusCircle, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
+import { NotificationBadge } from "@/components/notification-badge";
 
 type DashboardRole = "customer" | "operator" | "admin";
 
@@ -14,33 +15,38 @@ interface DashboardShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" }>> = {
+const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" }>> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
     { href: "/dashboard/request-pickup", label: "Request Pickup", icon: "request" },
     { href: "/dashboard/requests", label: "My Requests", icon: "requests" },
+    { href: "/dashboard/notifications", label: "Notifications", icon: "notifications" },
     { href: "/dashboard/profile", label: "Profile", icon: "profile" },
   ],
   operator: [
     { href: "/operator/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/operator/notifications", label: "Notifications", icon: "notifications" },
     { href: "/operator/profile", label: "Profile", icon: "profile" },
   ],
   admin: [
     { href: "/admin/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/admin/requests", label: "Requests", icon: "requests" },
     { href: "/admin/categories", label: "Categories", icon: "categories" },
     { href: "/admin/areas", label: "Service Areas", icon: "areas" },
     { href: "/admin/recycling-centers", label: "Recycling Centers", icon: "centers" },
     { href: "/admin/operators", label: "Operators", icon: "profile" },
+    { href: "/admin/notifications", label: "Notifications", icon: "notifications" },
   ],
 };
 
-function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" }) {
+function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" }) {
   if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
   if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
   if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
   if (name === "centers") return <Recycle className="h-4 w-4" aria-hidden="true" />;
   if (name === "request") return <PlusCircle className="h-4 w-4" aria-hidden="true" />;
   if (name === "requests") return <ClipboardList className="h-4 w-4" aria-hidden="true" />;
+  if (name === "notifications") return <Bell className="h-4 w-4" aria-hidden="true" />;
   return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
 }
 
@@ -105,7 +111,8 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
                     className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
                   >
                     <NavIcon name={item.icon} />
-                    {item.label}
+                    <span className="flex-1">{item.label}</span>
+                    {item.icon === "notifications" ? <NotificationBadge /> : null}
                   </Link>
                 ))}
               </div>
@@ -120,7 +127,8 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
                   className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
                 >
                   <NavIcon name={item.icon} />
-                  {item.label}
+                  <span className="flex-1">{item.label}</span>
+                  {item.icon === "notifications" ? <NotificationBadge /> : null}
                 </Link>
               ))}
             </div>

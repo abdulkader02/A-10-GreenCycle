@@ -17,6 +17,7 @@ import { createAreasRouter } from "./modules/areas/areas.routes.js";
 import { createRecyclingCentersRouter } from "./modules/recycling-centers/recycling-centers.routes.js";
 import { createOperatorsRouter } from "./modules/operators/operators.routes.js";
 import { createRequestsRouter } from "./modules/requests/requests.routes.js";
+import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
 
 export interface AppAuth {
   requireAuth: RequestHandler;
@@ -66,6 +67,7 @@ export function createApp(options: CreateAppOptions): Express {
   app.use(createRecyclingCentersRouter(auth));
   app.use(createOperatorsRouter(auth));
   app.use(createRequestsRouter(auth));
+  app.use(createNotificationsRouter(auth));
 
   options.configureRoutes?.(app, auth);
 

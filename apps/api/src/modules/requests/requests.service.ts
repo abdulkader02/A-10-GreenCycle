@@ -88,7 +88,7 @@ export async function findAdminRecipientIds(): Promise<mongoose.Types.ObjectId[]
   return admins.map((a) => a._id);
 }
 
-async function notifyBestEffort(docs: Array<{ recipientId: mongoose.Types.ObjectId; type: "NEW_REQUEST" | "REQUEST_CANCELLED"; title: string; message: string; requestId?: mongoose.Types.ObjectId | null }>) {
+async function notifyBestEffort(docs: Array<{ recipientId: mongoose.Types.ObjectId; type: "NEW_REQUEST" | "REQUEST_CANCELLED" | "REQUEST_APPROVED" | "REQUEST_REJECTED" | "OPERATOR_ASSIGNED" | "REQUEST_REASSIGNED"; title: string; message: string; requestId?: mongoose.Types.ObjectId | null }>) {
   if (docs.length === 0) return;
   try {
     await Notification.insertMany(docs.map((d) => ({ ...d, isRead: false, readAt: null })));
@@ -278,3 +278,198 @@ export async function cancelCustomerRequest(input: { customerId: string; request
 
   return updated;
 }
+
+function escapeSearchRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function parseBoundedSearch(value: unknown): string | undefined {
+  if (value == null || value === "") return undefined;
+  const search = String(value).trim();
+  if (!search) return undefined;
+  if (search.length > 100) throw new AppError(400, "VALIDATION_ERROR", "search must be at most 100 characters");
+  return search;
+}
+
+async function findActiveOperator(operatorId: string): Promise<{ _id: mongoose.Types.ObjectId; name: string }> {
+  const user = await getUserById(operatorId);
+  if (!user || user.role !== "operator") throw new AppError(400, "INVALID_OPERATOR", "Operator not found");
+  const banned = Boolean(user.banned) && (!user.banExpires || new Date(user.banExpires).getTime() > Date.now());
+  if (banned) throw new AppError(400, "INVALID_OPERATOR", "Operator is inactive");
+  return { _id: user._id, name: user.name ?? "" };
+}
+
+export async function listAdminRequests(input: {
+  page: number; limit: number; search?: string; status?: string; paymentStatus?: string; sortBy: string; sortOrder: "asc" | "desc";
+}) {
+  const filter: Record<string, unknown> = {};
+  if (input.status) filter.status = input.status;
+  if (input.paymentStatus) filter.paymentStatus = input.paymentStatus;
+  if (input.search) {
+    const rx = new RegExp(escapeSearchRegex(input.search), "i");
+    filter.$or = [{ requestNumber: rx }, { "customer.name": rx }, { "customer.email": rx }, { "customer.phone": rx }];
+  }
+  const skip = (input.page - 1) * input.limit;
+  const sort: Record<string, 1 | -1> = { [input.sortBy]: input.sortOrder === "asc" ? 1 : -1 };
+  const [items, total] = await Promise.all([
+    CollectionRequest.find(filter).sort(sort).skip(skip).limit(input.limit).lean(),
+    CollectionRequest.countDocuments(filter),
+  ]);
+  return { items, meta: { page: input.page, limit: input.limit, total, totalPages: total === 0 ? 0 : Math.max(1, Math.ceil(total / input.limit)) } };
+}
+
+export async function getAdminRequestById(requestId: string) {
+  const id = parseObjectIdString(requestId, "id");
+  const doc = await CollectionRequest.findById(id).lean();
+  if (!doc) throw new AppError(404, "NOT_FOUND", "Request not found");
+  return doc;
+}
+
+function requireReason(body: unknown): string {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new AppError(400, "VALIDATION_ERROR", "Request body must be an object");
+  const b = body as Record<string, unknown>;
+  for (const k of Object.keys(b)) if (k !== "reason") throw new AppError(400, "VALIDATION_ERROR", `Unknown field: ${k}`);
+  const reason = typeof b.reason === "string" ? b.reason.trim() : "";
+  if (reason.length < 3 || reason.length > 500) throw new AppError(400, "VALIDATION_ERROR", "Reason must be 3-500 characters");
+  return reason;
+}
+function parseOptionalReason(body: unknown): string | undefined {
+  if (body == null) return undefined;
+  if (typeof body !== "object" || Array.isArray(body)) throw new AppError(400, "VALIDATION_ERROR", "Request body must be an object");
+  const b = body as Record<string, unknown>;
+  for (const k of Object.keys(b)) if (k !== "reason") throw new AppError(400, "VALIDATION_ERROR", `Unknown field: ${k}`);
+  if (b.reason == null || b.reason === "") return undefined;
+  if (typeof b.reason !== "string") throw new AppError(400, "VALIDATION_ERROR", "Reason must be a string");
+  const reason = b.reason.trim();
+  if (!reason) return undefined;
+  if (reason.length > 500) throw new AppError(400, "VALIDATION_ERROR", "Reason must be 500 characters or less");
+  return reason;
+}
+function parseOperatorBody(body: unknown): string {
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new AppError(400, "VALIDATION_ERROR", "Request body must be an object");
+  const b = body as Record<string, unknown>;
+  for (const k of Object.keys(b)) if (k !== "operatorId") throw new AppError(400, "VALIDATION_ERROR", `Unknown field: ${k}`);
+  if (typeof b.operatorId !== "string" || !OBJECT_ID_REGEX.test(b.operatorId)) throw new AppError(400, "VALIDATION_ERROR", "Invalid operatorId");
+  return b.operatorId;
+}
+
+export async function approveAdminRequest(input: { adminId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const operatorId = parseOperatorBody(input.body);
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (existing.status !== "REQUESTED") throw new AppError(409, "INVALID_STATE", "Request cannot be approved in its current status");
+
+  // Re-read operator fresh immediately before atomic update.
+  const operator = await findActiveOperator(operatorId);
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, status: "REQUESTED" },
+    {
+      $set: { status: "APPROVED", operatorId: operator._id, operatorName: operator.name },
+      $push: { statusHistory: { status: "APPROVED", at: now, by: new mongoose.Types.ObjectId(input.adminId), byRole: "admin", note: `Assigned to ${operator.name}` } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Request cannot be approved in its current status");
+
+  await notifyBestEffort([
+    { recipientId: updated.customerId as mongoose.Types.ObjectId, type: "REQUEST_APPROVED", title: "Request approved", message: `Your request ${updated.requestNumber} was approved.`, requestId: updated._id as mongoose.Types.ObjectId },
+    { recipientId: operator._id, type: "OPERATOR_ASSIGNED", title: "New assignment", message: `You were assigned request ${updated.requestNumber}.`, requestId: updated._id as mongoose.Types.ObjectId },
+  ]);
+  return updated;
+}
+
+export async function rejectAdminRequest(input: { adminId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const reason = requireReason(input.body);
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (existing.status !== "REQUESTED") throw new AppError(409, "INVALID_STATE", "Request cannot be rejected in its current status");
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, status: "REQUESTED" },
+    {
+      $set: { status: "REJECTED", rejection: { reason, at: now, by: new mongoose.Types.ObjectId(input.adminId) } },
+      $push: { statusHistory: { status: "REJECTED", at: now, by: new mongoose.Types.ObjectId(input.adminId), byRole: "admin", note: reason } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Request cannot be rejected in its current status");
+
+  await notifyBestEffort([
+    { recipientId: updated.customerId as mongoose.Types.ObjectId, type: "REQUEST_REJECTED", title: "Request rejected", message: `Your request ${updated.requestNumber} was rejected. Reason: ${reason}`, requestId: updated._id as mongoose.Types.ObjectId },
+  ]);
+  return updated;
+}
+
+export async function reassignAdminRequest(input: { adminId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const operatorId = parseOperatorBody(input.body);
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (!["APPROVED", "SCHEDULED"].includes(existing.status)) throw new AppError(409, "INVALID_STATE", "Request cannot be reassigned in its current status");
+  if (existing.operatorId && String(existing.operatorId) === operatorId) throw new AppError(400, "INVALID_OPERATOR", "Operator is already assigned to this request");
+
+  // Re-read operator fresh immediately before atomic update.
+  const operator = await findActiveOperator(operatorId);
+  const oldOperatorId = existing.operatorId ? (existing.operatorId as mongoose.Types.ObjectId) : null;
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, status: { $in: ["APPROVED", "SCHEDULED"] } },
+    {
+      $set: { operatorId: operator._id, operatorName: operator.name },
+      $push: { statusHistory: { status: existing.status, at: now, by: new mongoose.Types.ObjectId(input.adminId), byRole: "admin", note: `Reassigned to ${operator.name}` } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Request cannot be reassigned in its current status");
+
+  const docs = [
+    { recipientId: operator._id, type: "OPERATOR_ASSIGNED" as const, title: "New assignment", message: `You were assigned request ${updated.requestNumber}.`, requestId: updated._id as mongoose.Types.ObjectId },
+    { recipientId: updated.customerId as mongoose.Types.ObjectId, type: "REQUEST_REASSIGNED" as const, title: "Operator reassigned", message: `Your request ${updated.requestNumber} was reassigned to a new operator.`, requestId: updated._id as mongoose.Types.ObjectId },
+  ];
+  if (oldOperatorId && String(oldOperatorId) !== String(operator._id)) {
+    docs.push({ recipientId: oldOperatorId, type: "REQUEST_REASSIGNED" as const, title: "Request reassigned", message: `Request ${updated.requestNumber} was reassigned to another operator.`, requestId: updated._id as mongoose.Types.ObjectId });
+  }
+  await notifyBestEffort(docs);
+  return updated;
+}
+
+export async function cancelAdminRequest(input: { adminId: string; requestId: string; body: unknown }) {
+  const requestId = parseObjectIdString(input.requestId, "id");
+  const reason = parseOptionalReason(input.body);
+  const existing = await CollectionRequest.findById(requestId).lean();
+  if (!existing) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (!["REQUESTED", "APPROVED", "SCHEDULED"].includes(existing.status)) throw new AppError(409, "INVALID_STATE", "Request cannot be cancelled in its current status");
+
+  const now = new Date();
+  const updated = await CollectionRequest.findOneAndUpdate(
+    { _id: requestId, status: { $in: ["REQUESTED", "APPROVED", "SCHEDULED"] } },
+    {
+      $set: {
+        status: "CANCELLED",
+        cancellation: { ...(reason ? { reason } : {}), at: now, by: new mongoose.Types.ObjectId(input.adminId), byRole: "admin" },
+      },
+      $push: { statusHistory: { status: "CANCELLED", at: now, by: new mongoose.Types.ObjectId(input.adminId), byRole: "admin", note: reason || "Cancelled by admin" } },
+    },
+    { new: true },
+  ).lean();
+  if (!updated) throw new AppError(409, "INVALID_STATE", "Request cannot be cancelled in its current status");
+
+  const recipients: mongoose.Types.ObjectId[] = [updated.customerId as mongoose.Types.ObjectId];
+  if (updated.operatorId) recipients.push(updated.operatorId as mongoose.Types.ObjectId);
+  await notifyBestEffort(recipients.map((recipientId) => ({
+    recipientId,
+    type: "REQUEST_CANCELLED" as const,
+    title: "Request cancelled",
+    message: `Request ${updated.requestNumber} was cancelled by admin.${reason ? ` Reason: ${reason}` : ""}`,
+    requestId: updated._id as mongoose.Types.ObjectId,
+  })));
+  return updated;
+}
+
+export { parseBoundedSearch };
