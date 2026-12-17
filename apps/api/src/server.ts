@@ -1,6 +1,7 @@
 import { createApp } from "./app.js";
 import { connectDb, disconnectDb } from "./config/db.js";
 import { loadApiEnv, resolveJwksUrl } from "./config/env.js";
+import { createStripeClient } from "./modules/payments/stripe.js";
 
 async function bootstrap(): Promise<void> {
   const env = loadApiEnv();
@@ -14,6 +15,13 @@ async function bootstrap(): Promise<void> {
       issuer: env.BETTER_AUTH_URL,
       audience: env.BETTER_AUTH_URL,
       jwksUrl: resolveJwksUrl(env),
+    },
+    payments: {
+      stripe: createStripeClient(env.STRIPE_SECRET_KEY),
+      webhookSecret: env.STRIPE_WEBHOOK_SECRET,
+      currency: env.STRIPE_CURRENCY,
+      bdtToUsdRate: env.BDT_TO_USD_RATE,
+      webOrigin: env.WEB_ORIGIN,
     },
   });
   const server = app.listen(env.PORT, () => {

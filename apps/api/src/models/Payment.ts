@@ -5,8 +5,10 @@ export interface PaymentDoc {
   requestId: Types.ObjectId;
   requestNumber: string;
   customerId: Types.ObjectId;
-  amountMinor: number;
-  currency: string;
+  bdtAmountMinor: number; // original BDT poisha (saved at checkout)
+  usdAmountMinor: number; // Stripe charge amount in USD cents (saved at checkout)
+  exchangeRateBdtToUsd: number; // fixed owner-set rate used for this payment
+  currency: string; // Stripe charge currency ("usd")
   gateway: "stripe";
   status: PaymentTransactionStatus;
   stripeCheckoutSessionId: string;
@@ -20,18 +22,31 @@ export interface PaymentDoc {
 
 export type PaymentDocument = HydratedDocument<PaymentDoc>;
 
+const isInteger = (v: unknown) => typeof v === "number" && Number.isInteger(v);
+
 const paymentSchema = new Schema<PaymentDoc>(
   {
     requestId: { type: Schema.Types.ObjectId, ref: "CollectionRequest", required: true },
     requestNumber: { type: String, required: true, trim: true },
     customerId: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    amountMinor: {
+    bdtAmountMinor: {
       type: Number,
       required: true,
       min: 1,
+      validate: { validator: isInteger, message: "bdtAmountMinor must be an integer" },
+    },
+    usdAmountMinor: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: { validator: isInteger, message: "usdAmountMinor must be an integer" },
+    },
+    exchangeRateBdtToUsd: {
+      type: Number,
+      required: true,
       validate: {
-        validator: Number.isInteger,
-        message: "amountMinor must be an integer",
+        validator: (v: unknown) => typeof v === "number" && Number.isFinite(v) && v > 0,
+        message: "exchangeRateBdtToUsd must be a finite number > 0",
       },
     },
     currency: { type: String, required: true, lowercase: true, trim: true },

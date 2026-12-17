@@ -28,6 +28,15 @@ const apiEnvSchema = z.object({
     .transform((url) => url.replace(/\/+$/, "")),
   BETTER_AUTH_URL: trimmedUrl("BETTER_AUTH_URL must be a valid URL"),
   BETTER_AUTH_JWKS_URL: optionalTrimmedUrl,
+  STRIPE_SECRET_KEY: z.string().trim().min(1, "STRIPE_SECRET_KEY is required"),
+  STRIPE_WEBHOOK_SECRET: z.string().trim().min(1, "STRIPE_WEBHOOK_SECRET is required"),
+  STRIPE_CURRENCY: z.literal("usd", {
+    errorMap: () => ({ message: "STRIPE_CURRENCY must be usd" }),
+  }),
+  BDT_TO_USD_RATE: z.coerce
+    .number({ invalid_type_error: "BDT_TO_USD_RATE must be a number" })
+    .finite("BDT_TO_USD_RATE must be a finite number")
+    .gt(0, "BDT_TO_USD_RATE must be greater than 0"),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

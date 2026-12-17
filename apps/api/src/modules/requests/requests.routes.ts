@@ -25,7 +25,11 @@ import {
 const CUSTOMER_SORT_FIELDS = ["createdAt", "status", "pickup.preferredDate"] as const;
 const ADMIN_SORT_FIELDS = ["createdAt", "pickup.preferredDate", "updatedAt", "requestNumber"] as const;
 
-export function createRequestsRouter(auth: AppAuth): Router {
+export interface RequestsRouterOptions {
+  bdtToUsdRate?: number;
+}
+
+export function createRequestsRouter(auth: AppAuth, options?: RequestsRouterOptions): Router {
   const router = Router();
 
   router.post("/api/customer/requests", auth.requireAuth, auth.requireRole("customer"), async (req, res, next) => {
@@ -57,7 +61,7 @@ export function createRequestsRouter(auth: AppAuth): Router {
 
   router.get("/api/customer/requests/:id", auth.requireAuth, auth.requireRole("customer"), async (req, res, next) => {
     try {
-      const doc = await getCustomerRequestById({ customerId: req.auth!.userId, requestId: String(req.params.id) });
+      const doc = await getCustomerRequestById({ customerId: req.auth!.userId, requestId: String(req.params.id), bdtToUsdRate: options?.bdtToUsdRate });
       sendSuccess(res, doc);
     } catch (err) { next(err); }
   });

@@ -18,6 +18,8 @@ import { createRecyclingCentersRouter } from "./modules/recycling-centers/recycl
 import { createOperatorsRouter } from "./modules/operators/operators.routes.js";
 import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
+import { createPaymentsRouter, createPaymentsWebhookRouter } from "./modules/payments/payments.routes.js";
+import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 
 export interface AppAuth {
   requireAuth: RequestHandler;
@@ -27,6 +29,7 @@ export interface AppAuth {
 export interface CreateAppOptions {
   webOrigin: string;
   auth: RequireAuthOptions;
+  payments?: PaymentsConfig;
   /**
    * Module route registration seam. Production modules are wired here as their
    * phases land; tests may mount isolated probe routes without shipping them.
@@ -43,10 +46,16 @@ export function createApp(options: CreateAppOptions): Express {
     cors({
       origin: options.webOrigin,
       methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-      allowedHeaders: ["Authorization", "Content-Type"],
+      allowedHeaders: ["Authorization", "Content-Type", "Stripe-Signature"],
       credentials: false,
     }),
   );
+
+  // Stripe webhook must use raw body and be mounted before express.json().
+  if (options.payments) {
+    app.use(createPaymentsWebhookRouter(options.payments));
+  }
+
   app.use(express.json({ limit: "1mb" }));
 
   const auth: AppAuth = {
@@ -66,8 +75,11 @@ export function createApp(options: CreateAppOptions): Express {
   app.use(createAreasRouter(auth));
   app.use(createRecyclingCentersRouter(auth));
   app.use(createOperatorsRouter(auth));
-  app.use(createRequestsRouter(auth));
+  app.use(createRequestsRouter(auth, { bdtToUsdRate: options.payments?.bdtToUsdRate }));
   app.use(createNotificationsRouter(auth));
+  if (options.payments) {
+    app.use(createPaymentsRouter(auth, options.payments));
+  }
 
   options.configureRoutes?.(app, auth);
 

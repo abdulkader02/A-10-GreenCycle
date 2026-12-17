@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import mongoose from "mongoose";
 import { DATE_ONLY_REGEX, LIMITS, OBJECT_ID_REGEX, TIME_SLOTS, createCollectionRequestSchema, recordCollectionSchema, schedulePickupSchema, type TimeSlot } from "@greencycle/shared";
 import { AppError } from "../../lib/errors.js";
+import { buildPaymentQuote } from "../payments/payments.service.js";
 import { WasteCategory } from "../../models/WasteCategory.js";
 import { ServiceArea } from "../../models/ServiceArea.js";
 import { CollectionRequest } from "../../models/CollectionRequest.js";
@@ -219,11 +220,14 @@ export async function listCustomerRequests(input: {
   return { items, meta: { page: input.page, limit: input.limit, total, totalPages: total === 0 ? 0 : Math.max(1, Math.ceil(total / input.limit)) } };
 }
 
-export async function getCustomerRequestById(input: { customerId: string; requestId: string }) {
+export async function getCustomerRequestById(input: { customerId: string; requestId: string; bdtToUsdRate?: number }) {
   const requestId = parseObjectIdString(input.requestId, "id");
   const doc = await CollectionRequest.findById(requestId).lean();
   if (!doc) throw new AppError(404, "NOT_FOUND", "Request not found");
   if (String(doc.customerId) !== String(input.customerId)) throw new AppError(404, "NOT_FOUND", "Request not found");
+  if (typeof input.bdtToUsdRate === "number" && typeof doc.finalFeeMinor === "number" && doc.finalFeeMinor > 0) {
+    return { ...doc, paymentQuote: buildPaymentQuote(doc.finalFeeMinor, input.bdtToUsdRate) };
+  }
   return doc;
 }
 

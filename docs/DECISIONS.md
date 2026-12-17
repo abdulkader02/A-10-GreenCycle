@@ -245,3 +245,22 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 - **Collection actual weights (Stage 9):** operator-recorded `actualWeightKg` is normalized to **2 decimal places** (kg) on the server; max **500 kg per item** (also <= global weight limit). `collectedAt` must be today or earlier (UTC date compare) and cannot be in the future.
 - **Fee calculation (collection/confirm-fee):** per item `actualFeeMinor = Math.round(actualWeightKg * unitPricePerKgMinor)` (one rounding per item, integer BDT poisha), `finalFeeMinor` is the sum of item integer fees. Confirm-fee (T8) recomputes server-side from saved actual weights and saved unit prices.
 - **Proof upload purpose:** collection proof images use existing shared `UPLOAD_PURPOSES` value **`"collection-proof"`** (exact value) via `POST /api/uploads/image`.
+
+
+---
+
+## 7. Stage 10 Implementation Notes (2026-12-18)
+
+- **Stripe package/version:** `stripe@23.2.0` (exact). Pinned API version constant `STRIPE_API_VERSION = "2026-11-18.endive"` in `apps/api/src/modules/payments/stripe.ts`; all Stripe clients are created through this wrapper.
+- **Webhook endpoint:** `POST /api/payments/webhook` (raw body via `express.raw`, mounted before `express.json()`). Signature verified with `STRIPE_WEBHOOK_SECRET` before any processing. Handled events only: `checkout.session.completed` (reconcile success only when `payment_status === "paid"`), `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`.
+- **Dedupe/idempotency:** Stripe event IDs are stored in `stripewebhookevents` before processing; already-`PROCESSED` events are skipped. Payment/request reconciliation is idempotent and conditional (no double PAID). Unique partial indexes enforce at most one `PAID` and one `PENDING` payment per request.
+- **Expire-before-FAILED rule:** before marking a PENDING payment FAILED as cancelled/superseded (open session cannot be reused), the server expires the Stripe Checkout Session first. If expiry fails, the payment remains `PENDING` and the API returns an error (no silent state corruption). A declined/non-open session is not expired; retry creates a new session after marking the old attempt FAILED.
+- **Verification source of truth:** verify endpoint retrieves session/PI from Stripe and never trusts success/cancel redirect URLs. Only verified Stripe data can mark payment/request PAID.
+- **Amounts/currency:** checkout amount comes only from stored request `finalFeeMinor`; currency from env `STRIPE_CURRENCY=bdt` (required). Client-supplied amount/currency fields are rejected.
+- **Notifications:** verified PAID reconciliation creates best-effort `PAYMENT_COMPLETED` in-app notification for the customer.
+- **USD Stripe charge (2026-12-18, approved):** Stripe checkout charges in USD (`STRIPE_CURRENCY=usd`). `BDT_TO_USD_RATE` is a fixed owner-set env config (required, finite > 0; startup fails if missing/invalid). Conversion (one rounding per request total): `usdCents = Math.round(finalFeeMinor * BDT_TO_USD_RATE)` where `finalFeeMinor` is BDT poisha. Example (rate 0.00801925 USD/BDT): 100 poisha (1 BDT) -> 1 cent; 10000 poisha (100 BDT) -> 80 cents; 100000 poisha (1000 BDT) -> 802 cents.
+- **Saved per payment:** `bdtAmountMinor`, `usdAmountMinor`, `exchangeRateBdtToUsd`, `currency` (usd). No ambiguous `amountMinor`. Existing payments are never recomputed from current config.
+- **Min/max:** `usdAmountMinor < 50` => 422 `AMOUNT_BELOW_MINIMUM` (no Stripe call, request stays AWAITING_PAYMENT). `usdAmountMinor > 99999999` => 422 `AMOUNT_ABOVE_MAXIMUM`. Formula boundary at rate 0.00801925: 6172 poisha rounds to 49 (blocked), 6173 poisha rounds to 50 (allowed).
+- **Reuse/verify:** open session reuse requires matching saved `requestId` + saved `usdAmountMinor` + saved `currency` (and open session). Verify/webhook compare Stripe amount/currency to saved `usdAmountMinor`/saved currency only.
+- **Display:** customer request detail exposes read-only `paymentQuote` (server-computed, display-only, never accepted as input) showing BDT amount, rate, USD amount before Pay Now; card charge is USD. Admin/operator screens remain BDT.
+- **Rate change note:** quote and checkout use the current `BDT_TO_USD_RATE`; a rate change between viewing and paying changes the charged amount, so rate changes should be rare and announced.
