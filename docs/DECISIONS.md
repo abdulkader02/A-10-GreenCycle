@@ -229,3 +229,11 @@ When resolving an OD, replace the row status with:
 > **OD-XX — Resolved (YYYY-MM-DD):** chosen option, short rationale, docs/contracts updated, phase affected.
 
 When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Context / Decision / Consequences, and mark any superseded ADR as `Superseded by AD-XX`.
+
+---
+
+## 5. Stage 7 Implementation Notes (2026-12-17)
+
+- **Request estimate fee rule (Stage 7):** customer request `estimatedWeightKg` is normalized to **2 decimal places** (kg) on the server; each item estimated fee is computed as `Math.round(normalizedEstimatedWeightKg * unitPricePerKgMinor)` (one rounding per item, integer BDT poisha); request `estimatedFeeMinor` is the sum of those integer item fees. The client review step shows a **preliminary** estimate only (display, same formula) and the saved server estimate is shown after submit/detail.
+- **Upload purpose:** request waste item images use the existing shared `UPLOAD_PURPOSES` value `waste-image` (exact value) via `POST /api/uploads/image`.
+- **Notifications:** Stage 7 creates best-effort in-app `NEW_REQUEST` notifications for active admins (read-only Better Auth `user` collection lookup: `role: "admin", banned: { $ne: true }`, projection `{ _id: 1 }`, no writes) and `REQUEST_CANCELLED` notifications for active admins plus assigned operator when present. Notification failures are logged and do not fail the primary request mutation.

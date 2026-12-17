@@ -53,9 +53,12 @@ const FAQS = [
 
 function RequestPickupCta({ label = "Request Pickup" }: { label?: string }) {
   return (
-    <Button type="button" disabled aria-disabled="true" title="Coming soon in Stage 7">
-      {label} (Coming soon)
-    </Button>
+    <Link
+      href="/dashboard/request-pickup"
+      className="inline-flex h-10 items-center justify-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+    >
+      {label}
+    </Link>
   );
 }
 
@@ -80,7 +83,7 @@ export default async function HomePage() {
                 <Button variant="outline" type="button">View categories <ArrowRight className="h-4 w-4" aria-hidden="true" /></Button>
               </Link>
             </div>
-            <p className="text-xs text-slate-500">Pickup requests will be available in Stage 7.</p>
+            <p className="text-xs text-slate-500">Create an account to submit pickup requests and track progress.</p>
           </div>
 
           <div className="relative">
@@ -250,7 +253,7 @@ export default async function HomePage() {
         <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 px-4 py-12 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-slate-900">Ready to schedule a pickup?</h2>
-            <p className="mt-1 text-sm text-slate-600">Request Pickup will be enabled in Stage 7.</p>
+            <p className="mt-1 text-sm text-slate-600">Sign in as a customer to submit and track your pickup request.</p>
           </div>
           <RequestPickupCta label="Request Pickup" />
         </div>

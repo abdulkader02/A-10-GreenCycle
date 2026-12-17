@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutDashboard, Leaf, MapPinned, Menu, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
+import { ClipboardList, LayoutDashboard, Leaf, MapPinned, Menu, PlusCircle, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 
 type DashboardRole = "customer" | "operator" | "admin";
@@ -14,9 +14,11 @@ interface DashboardShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" }>> = {
+const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" }>> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
+    { href: "/dashboard/request-pickup", label: "Request Pickup", icon: "request" },
+    { href: "/dashboard/requests", label: "My Requests", icon: "requests" },
     { href: "/dashboard/profile", label: "Profile", icon: "profile" },
   ],
   operator: [
@@ -32,11 +34,13 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   ],
 };
 
-function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" }) {
+function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" }) {
   if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
   if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
   if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
   if (name === "centers") return <Recycle className="h-4 w-4" aria-hidden="true" />;
+  if (name === "request") return <PlusCircle className="h-4 w-4" aria-hidden="true" />;
+  if (name === "requests") return <ClipboardList className="h-4 w-4" aria-hidden="true" />;
   return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
 }
 
