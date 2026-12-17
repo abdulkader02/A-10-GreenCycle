@@ -15,7 +15,7 @@ interface DashboardShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" }>> = {
+const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling" }>> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
     { href: "/dashboard/request-pickup", label: "Request Pickup", icon: "request" },
@@ -27,6 +27,7 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   operator: [
     { href: "/operator/dashboard", label: "Overview", icon: "dashboard" },
     { href: "/operator/requests", label: "Assigned Requests", icon: "requests" },
+    { href: "/operator/recycling", label: "Recycling", icon: "recycling" },
     { href: "/operator/notifications", label: "Notifications", icon: "notifications" },
     { href: "/operator/profile", label: "Profile", icon: "profile" },
   ],
@@ -41,7 +42,7 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   ],
 };
 
-function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" }) {
+function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling" }) {
   if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
   if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
   if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
@@ -50,6 +51,7 @@ function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "are
   if (name === "requests") return <ClipboardList className="h-4 w-4" aria-hidden="true" />;
   if (name === "notifications") return <Bell className="h-4 w-4" aria-hidden="true" />;
   if (name === "payments") return <span className="inline-flex h-4 w-4 items-center justify-center text-[11px] font-bold" aria-hidden="true">৳</span>;
+  if (name === "recycling") return <Recycle className="h-4 w-4" aria-hidden="true" />;
   return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
 }
 

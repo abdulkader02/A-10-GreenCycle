@@ -10,7 +10,8 @@ import { formatBdtFromMinor } from "@/lib/format-money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-type Item = { categoryName: string; estimatedWeightKg: number; estimatedFeeMinor: number; unitPricePerKgMinor: number; description?: string; wasteImageUrl?: string };
+type Recycling = { status?: string; recyclableWeightKg?: number; nonRecyclableWeightKg?: number; recyclingCenterName?: string; notes?: string };
+type Item = { categoryName: string; estimatedWeightKg: number; estimatedFeeMinor: number; unitPricePerKgMinor: number; actualWeightKg?: number; actualFeeMinor?: number; description?: string; wasteImageUrl?: string; recycling?: Recycling };
 type History = { status: string; at: string; byRole?: string; note?: string };
 type PaymentQuote = { bdtAmountMinor: number; rate: number; usdAmountMinor: number; currency: "usd" };
 type RequestDoc = {
@@ -19,6 +20,7 @@ type RequestDoc = {
   pickup: { areaName: string; city?: string; address: string; preferredDate: string; preferredTimeSlot: TimeSlot; instructions?: string };
   items: Item[]; statusHistory: History[]; createdAt: string;
   paymentQuote?: PaymentQuote | null;
+  recyclingTotals?: { recyclableWeightKg?: number; nonRecyclableWeightKg?: number };
 };
 type OneResponse = { success: true; data: RequestDoc };
 type CheckoutResponse = { success: true; data: { checkoutUrl: string; sessionId: string; reused: boolean } };
@@ -199,6 +201,29 @@ export function RequestDetailClient({ id }: { id: string }) {
         </Card>
       </div>
 
+      
+      <Card>
+        <CardHeader><CardTitle className="text-base">Recycling summary</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm text-slate-700">
+          {doc.items.some((it) => it.recycling?.status === "PROCESSED" || it.actualWeightKg != null) ? (
+            <>
+              {doc.items.map((it, idx) => (
+                <div key={idx} className="border-b border-slate-100 py-1">
+                  <div className="flex justify-between gap-3"><span className="font-medium">{it.categoryName}</span><span>{it.recycling?.status ?? "PENDING"}</span></div>
+                  {it.actualWeightKg != null && <p className="text-xs text-slate-500">Actual: {it.actualWeightKg} kg</p>}
+                  {it.recycling?.status === "PROCESSED" && (
+                    <p className="text-xs text-slate-500">Recyclable: {it.recycling.recyclableWeightKg ?? 0} kg | Non-recyclable: {it.recycling.nonRecyclableWeightKg ?? 0} kg{it.recycling.recyclingCenterName ? ` | Center: ${it.recycling.recyclingCenterName}` : ""}</p>
+                  )}
+                  {it.recycling?.notes && <p className="text-xs text-slate-500">Notes: {it.recycling.notes}</p>}
+                </div>
+              ))}
+              <p className="pt-1 text-xs text-slate-600">Totals: recyclable {doc.recyclingTotals?.recyclableWeightKg ?? 0} kg, non-recyclable {doc.recyclingTotals?.nonRecyclableWeightKg ?? 0} kg.</p>
+            </>
+          ) : (
+            <p className="text-slate-600">No recycling record yet.</p>
+          )}
+        </CardContent>
+      </Card>
       <Card>
         <CardHeader><CardTitle className="text-base">Status timeline</CardTitle></CardHeader>
         <CardContent>

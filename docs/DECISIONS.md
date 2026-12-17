@@ -264,3 +264,10 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 - **Reuse/verify:** open session reuse requires matching saved `requestId` + saved `usdAmountMinor` + saved `currency` (and open session). Verify/webhook compare Stripe amount/currency to saved `usdAmountMinor`/saved currency only.
 - **Display:** customer request detail exposes read-only `paymentQuote` (server-computed, display-only, never accepted as input) showing BDT amount, rate, USD amount before Pay Now; card charge is USD. Admin/operator screens remain BDT.
 - **Rate change note:** quote and checkout use the current `BDT_TO_USD_RATE`; a rate change between viewing and paying changes the charged amount, so rate changes should be rare and announced.
+
+
+## 8. Stage 11 Implementation Notes (2026-12-18)
+
+- **Recycling endpoints:** `POST /api/operator/requests/:id/recycling` (partial allowed, PAID+assigned only) and `POST /api/operator/requests/:id/complete` (all items PROCESSED required). Weight sum validation normalizes to 2 decimals and compares integer hundredths (e.g. 1.20+0.03==1.23 passes; 1.20+0.04==1.23 fails). Already-processed items return 409 and are not overwritten.
+- **Notification type:** used existing `RECYCLING_COMPLETED` for recycling record saves (including partial saves) and `REQUEST_COMPLETED` for completion. No dedicated partial-recycling notification type exists in shared constants; kept `RECYCLING_COMPLETED` as closest existing value.
+- **UI location:** operator recycling form is kept on `/operator/requests/[id]` (existing detail page) with recycling record + Mark completed actions; `/operator/recycling` is the list page (PAID/COMPLETED, search/filter/pagination) linking to that form.

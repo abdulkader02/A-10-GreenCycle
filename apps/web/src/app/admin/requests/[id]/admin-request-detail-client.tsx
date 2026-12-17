@@ -9,9 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 
-type Item = { categoryName: string; estimatedWeightKg: number; estimatedFeeMinor: number; unitPricePerKgMinor: number; description?: string };
+type Recycling = { status?: string; recyclableWeightKg?: number; nonRecyclableWeightKg?: number; recyclingCenterName?: string; notes?: string };
+type Item = { categoryName: string; estimatedWeightKg: number; estimatedFeeMinor: number; unitPricePerKgMinor: number; actualWeightKg?: number; recycling?: Recycling };
 type History = { status: string; at: string; byRole?: string; note?: string };
-type Doc = { _id?: string; id?: string; requestNumber: string; status: string; paymentStatus: string; estimatedWeightKg: number; estimatedFeeMinor: number; customer: { name?: string; email?: string; phone?: string }; operatorId?: string | null; operatorName?: string | null; pickup: { areaName?: string; city?: string; address: string; preferredDate: string; preferredTimeSlot: TimeSlot; instructions?: string }; items: Item[]; statusHistory: History[]; createdAt: string; rejection?: { reason?: string }; cancellation?: { reason?: string } };
+type Doc = { _id?: string; id?: string; requestNumber: string; status: string; paymentStatus: string; estimatedWeightKg: number; estimatedFeeMinor: number; customer: { name?: string; email?: string; phone?: string }; operatorId?: string | null; operatorName?: string | null; pickup: { areaName?: string; city?: string; address: string; preferredDate: string; preferredTimeSlot: TimeSlot; instructions?: string }; items: Item[]; statusHistory: History[]; createdAt: string; rejection?: { reason?: string }; cancellation?: { reason?: string }; recyclingTotals?: { recyclableWeightKg?: number; nonRecyclableWeightKg?: number } };
 type One = { success: true; data: Doc };
 type Ops = { success: true; data: Array<{ id?: string; _id?: string; name: string; email: string; isActive?: boolean; status?: string; banned?: boolean }> };
 
@@ -150,6 +151,24 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
         </CardContent></Card>
       </div>
 
+      
+      <Card>
+        <CardHeader><CardTitle className="text-base">Recycling summary</CardTitle></CardHeader>
+        <CardContent className="space-y-2 text-sm text-slate-700">
+          {doc.items.some((it) => it.recycling?.status === "PROCESSED" || it.actualWeightKg != null) ? (
+            <>
+              {doc.items.map((it, idx) => (
+                <div key={idx} className="border-b border-slate-100 py-1">
+                  <div className="flex justify-between gap-3"><span className="font-medium">{it.categoryName}</span><span>{it.recycling?.status ?? "PENDING"}</span></div>
+                  {it.actualWeightKg != null && <p className="text-xs text-slate-500">Actual: {it.actualWeightKg} kg</p>}
+                  {it.recycling?.status === "PROCESSED" && <p className="text-xs text-slate-500">Recyclable: {it.recycling.recyclableWeightKg ?? 0} kg | Non-recyclable: {it.recycling.nonRecyclableWeightKg ?? 0} kg{it.recycling.recyclingCenterName ? ` | Center: ${it.recycling.recyclingCenterName}` : ""}</p>}
+                </div>
+              ))}
+              <p className="pt-1 text-xs text-slate-600">Totals: recyclable {doc.recyclingTotals?.recyclableWeightKg ?? 0} kg, non-recyclable {doc.recyclingTotals?.nonRecyclableWeightKg ?? 0} kg.</p>
+            </>
+          ) : <p className="text-slate-600">No recycling record yet.</p>}
+        </CardContent>
+      </Card>
       <Card><CardHeader><CardTitle className="text-base">Status timeline</CardTitle></CardHeader><CardContent>
         {doc.statusHistory?.length ? <ol className="space-y-3">{doc.statusHistory.map((h, i) => (<li key={i} className="border-l-2 border-emerald-200 pl-3"><p className="text-sm font-medium text-slate-900">{h.status}</p><p className="text-xs text-slate-500">{fmt(h.at)}{h.byRole ? ` • ${h.byRole}` : ""}</p>{h.note && <p className="text-xs text-slate-600">{h.note}</p>}</li>))}</ol> : <p className="text-sm text-slate-600">No history yet.</p>}
       </CardContent></Card>

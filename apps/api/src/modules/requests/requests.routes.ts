@@ -7,6 +7,7 @@ import {
   approveAdminRequest,
   cancelAdminRequest,
   cancelCustomerRequest,
+  completeOperatorRequest,
   confirmOperatorFee,
   createRequestForCustomer,
   getAdminRequestById,
@@ -18,6 +19,7 @@ import {
   parseBoundedSearch,
   reassignAdminRequest,
   recordOperatorCollection,
+  recordOperatorRecycling,
   rejectAdminRequest,
   scheduleOperatorRequest,
 } from "./requests.service.js";
@@ -172,6 +174,20 @@ export function createRequestsRouter(auth: AppAuth, options?: RequestsRouterOpti
   router.post("/api/operator/requests/:id/confirm-fee", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
     try {
       const doc = await confirmOperatorFee({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, doc);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/operator/requests/:id/recycling", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const result = await recordOperatorRecycling({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
+      sendSuccess(res, result);
+    } catch (err) { next(err); }
+  });
+
+  router.post("/api/operator/requests/:id/complete", auth.requireAuth, auth.requireRole("operator"), async (req, res, next) => {
+    try {
+      const doc = await completeOperatorRequest({ operatorId: req.auth!.userId, requestId: String(req.params.id), body: req.body });
       sendSuccess(res, doc);
     } catch (err) { next(err); }
   });
