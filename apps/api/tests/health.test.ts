@@ -3,7 +3,17 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.js";
 
 describe("API health & error handling", () => {
-  const app = createApp({ webOrigin: "http://localhost:3000" });
+  const app = createApp({
+    webOrigin: "http://localhost:3000",
+    auth: {
+      issuer: "http://localhost:3000",
+      audience: "http://localhost:3000",
+      // Health/error routes are public; key resolver is never used.
+      jwks: async () => {
+        throw new Error("JWKS should not be called for public routes");
+      },
+    },
+  });
 
   it("GET /api/health returns 200 with standard envelope", async () => {
     const res = await request(app).get("/api/health");

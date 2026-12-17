@@ -1,4 +1,10 @@
-import { emailSchema, passwordSchema, phoneSchema } from "@greencycle/shared";
+import {
+  emailSchema,
+  passwordSchema,
+  phoneSchema,
+  updateProfileSchema,
+  type UpdateProfileInput,
+} from "@greencycle/shared";
 import { isAPIError } from "better-auth/api";
 import { z } from "zod";
 
@@ -80,6 +86,65 @@ export class IdentityEmailTakenError extends Error {
   }
 }
 
+export class IdentityRoleNotAllowedError extends Error {
+  readonly code = "ROLE_NOT_ALLOWED";
+  constructor() {
+    super("This role is not allowed for this operation");
+    this.name = "IdentityRoleNotAllowedError";
+  }
+}
+
+export class IdentityNotFoundError extends Error {
+  readonly code = "NOT_FOUND";
+  constructor() {
+    super("User not found");
+    this.name = "IdentityNotFoundError";
+  }
+}
+
+export interface StoredIdentityUser {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  image: string | null;
+  role: string;
+  banned: boolean;
+  banExpires: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface IdentityBanState {
+  banned: boolean;
+  banReason: string | null;
+  banExpires: Date | null;
+}
+
+/**
+ * Narrow persistence seam over Better Auth's own collections. The Mongo
+ * implementation uses only the documented Better Auth user/session/account
+ * fields; tests use an in-memory adapter.
+ */
+export interface IdentityAdminStore {
+  findUserById(userId: string): Promise<StoredIdentityUser | null>;
+  updateProfile(
+    userId: string,
+    patch: UpdateProfileInput,
+  ): Promise<StoredIdentityUser | null>;
+  setBanState(userId: string, state: IdentityBanState): Promise<StoredIdentityUser | null>;
+  deleteSessionsForUser(userId: string): Promise<void>;
+  deleteUserAndAuthData(userId: string): Promise<void>;
+}
+
+export interface IdentityAdminService {
+  createUser(input: TrustedCreateUserInput): Promise<BridgeUser>;
+  updateProfile(userId: string, patch: UpdateProfileInput): Promise<BridgeUser>;
+  deactivateOperator(userId: string): Promise<BridgeUser>;
+  activateOperator(userId: string): Promise<BridgeUser>;
+  deleteOperator(userId: string): Promise<void>;
+}
+
 function isDuplicateEmailError(error: unknown): boolean {
   if (!isAPIError(error)) return false;
   const body = error.body as { code?: unknown } | undefined;
@@ -89,9 +154,25 @@ function isDuplicateEmailError(error: unknown): boolean {
   );
 }
 
+function toBridgeUser(user: StoredIdentityUser): BridgeUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    image: user.image,
+    role: user.role,
+    banned: user.banned,
+    banExpires: user.banExpires,
+    createdAt: user.createdAt,
+    updatedAt: user.updatedAt,
+  };
+}
+
 /**
  * Trusted server-side Better Auth user creation used by the admin bootstrap script
- * and (later) the internal identity bridge. Never exposed directly to the browser.
+ * and Stage 6 admin-only server actions (Better Auth session-checked). Never exposed
+ * directly to the browser.
  */
 export async function createTrustedUser(
   auth: IdentityAdminAuth,
@@ -130,5 +211,75 @@ export async function createTrustedUser(
     banExpires: user.banExpires ?? null,
     createdAt: user.createdAt,
     updatedAt: user.updatedAt,
+  };
+}
+
+function toBridgeUserFromStored(user: StoredIdentityUser): BridgeUser {
+  return toBridgeUser({
+    ...user,
+    phone: user.phone ?? null,
+    image: user.image ?? null,
+    banned: Boolean(user.banned),
+    banExpires: user.banExpires ?? null,
+  });
+}
+
+async function requireOperator(
+  store: IdentityAdminStore,
+  userId: string,
+): Promise<StoredIdentityUser> {
+  const user = await store.findUserById(userId);
+  if (!user) throw new IdentityNotFoundError();
+  if (user.role !== "operator") throw new IdentityRoleNotAllowedError();
+  return user;
+}
+
+export function createIdentityAdminService(deps: {
+  auth: IdentityAdminAuth;
+  store: IdentityAdminStore;
+}): IdentityAdminService {
+  const { auth, store } = deps;
+
+  return {
+    async createUser(input) {
+      return createTrustedUser(auth, input);
+    },
+
+    async updateProfile(userId, patch) {
+      const parsed = updateProfileSchema.parse(patch);
+      const existing = await store.findUserById(userId);
+      if (!existing) throw new IdentityNotFoundError();
+      const updated = await store.updateProfile(userId, parsed);
+      if (!updated) throw new IdentityNotFoundError();
+      return toBridgeUserFromStored(updated);
+    },
+
+    async deactivateOperator(userId) {
+      await requireOperator(store, userId);
+      const updated = await store.setBanState(userId, {
+        banned: true,
+        banReason: "Deactivated by admin",
+        banExpires: null,
+      });
+      if (!updated) throw new IdentityNotFoundError();
+      await store.deleteSessionsForUser(userId);
+      return toBridgeUserFromStored(updated);
+    },
+
+    async activateOperator(userId) {
+      await requireOperator(store, userId);
+      const updated = await store.setBanState(userId, {
+        banned: false,
+        banReason: null,
+        banExpires: null,
+      });
+      if (!updated) throw new IdentityNotFoundError();
+      return toBridgeUserFromStored(updated);
+    },
+
+    async deleteOperator(userId) {
+      await requireOperator(store, userId);
+      await store.deleteUserAndAuthData(userId);
+    },
   };
 }

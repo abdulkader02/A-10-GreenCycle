@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { connectDb, disconnectDb } from "./config/db.js";
-import { loadApiEnv } from "./config/env.js";
+import { loadApiEnv, resolveJwksUrl } from "./config/env.js";
 
 async function bootstrap(): Promise<void> {
   const env = loadApiEnv();
@@ -8,7 +8,14 @@ async function bootstrap(): Promise<void> {
   await connectDb(env.MONGODB_URI, env.MONGODB_DB);
   console.log(`[api] Connected to MongoDB database "${env.MONGODB_DB}"`);
 
-  const app = createApp({ webOrigin: env.WEB_ORIGIN });
+  const app = createApp({
+    webOrigin: env.WEB_ORIGIN,
+    auth: {
+      issuer: env.BETTER_AUTH_URL,
+      audience: env.BETTER_AUTH_URL,
+      jwksUrl: resolveJwksUrl(env),
+    },
+  });
   const server = app.listen(env.PORT, () => {
     console.log(`[api] Server listening on http://localhost:${env.PORT}`);
   });

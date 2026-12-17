@@ -293,7 +293,7 @@ Better Auth endpoints (`/api/auth/*`, Next.js) are not redefined here: `sign-up/
 ### 7. `PATCH /api/profile` — Auth
 - **Body:** `{ name?, phone?, image? }` — at least one field; unknown keys rejected. `image` must be an ImgBB URL (`https://i.ibb.co/...`) or `null` to remove; `phone` valid phone; `name` 2–100.
 - **Response 200:** updated `Profile`.
-- **Errors:** 400, 401, 403, 502 (`UPSTREAM_ERROR` if identity bridge fails).
+- **Errors:** 400, 401, 403.
 - **Note (OD-04 resolved 2026-12-17):** `phone` may be absent for Google-created accounts at sign-up; it must be present and valid before submitting a pickup request (#14).
 
 ### 8. `GET /api/notifications` — Auth
@@ -541,7 +541,7 @@ Better Auth endpoints (`/api/auth/*`, Next.js) are not redefined here: `sign-up/
 #### 47. `POST /api/admin/operators`
 - **Body:** `{ name, email, phone, password }` (temporary password).
 - **Validation:** name 2–100; email valid unique (→ 409 `EMAIL_TAKEN`); phone pattern; password 8–128.
-- **Behavior:** Express calls internal identity bridge to create Better Auth user with `role: "operator"`; returns created operator. Creates an `ACCOUNT_CREATED` notification for the new operator (login email only; never the temporary password; best-effort per notification rules).
+- **Behavior (Stage 6):** Next.js admin-session-checked server action creates Better Auth operator via trusted server-side identity service (no internal bridge secret). Returns created operator. Creates an `ACCOUNT_CREATED` notification for the new operator (login email only; never the temporary password; best-effort per notification rules).
 - **Response 201:** `OperatorDetail` (recentRequests empty).
 - **Errors:** 400, 401, 403, 409 `EMAIL_TAKEN`, 502 `UPSTREAM_ERROR`.
 
@@ -575,7 +575,7 @@ Better Auth endpoints (`/api/auth/*`, Next.js) are not redefined here: `sign-up/
 
 #### 53. `DELETE /api/admin/operators/:id`
 - **Preconditions:** operator role; no request references `operatorId = :id`; target not self (role prevents admin self anyway).
-- **Behavior:** Express checks unused, then calls identity bridge deleteUser (removes user, sessions, accounts).
+- **Behavior (Stage 6):** Next.js admin-session-checked server action checks unused (no request references), then deletes operator identity via trusted server-side identity service (removes user, sessions, accounts).
 - **Response 204.**
 - **Errors:** 400, 401, 403, 404, 409 `OPERATOR_IN_USE`, 502.
 
@@ -647,21 +647,9 @@ All actions return the updated `RequestDetail` (HTTP 200) unless noted; transiti
 
 ---
 
-## 8. Internal Identity Bridge (Next.js, server-to-server only)
+## 8. Internal Identity Bridge (superseded)
 
-Mounted in `apps/web` under `/api/internal/identity/*`; **not** part of the Express API and never called from the browser. Required header: `x-internal-secret` equal to `INTERNAL_API_SECRET` (timing-safe compare; if the env var is unset the routes return 503/401 and refuse all calls). Requests use JSON with strict schemas; no cookies are used. Express authenticates/authorizes the original user first and is the **only** caller.
-
-| # | Method | Path (web origin) | Body | Behavior | Success |
-|---|---|---|---|---|---|
-| I1 | POST | `/api/internal/identity/users` | `{ name, email, phone, password, role: "operator" }` | Creates Better Auth user via trusted server-side `auth.api.createUser`; hashes password, enforces email uniqueness. `role` restricted to `"operator"` on the HTTP route (admin creation happens only in the bootstrap script via the same service). Duplicate email → 409 `EMAIL_TAKEN`. | 201 `BridgeUser` |
-| I2 | PATCH | `/api/internal/identity/users/:id/profile` | `{ name?, phone?, image? }` (≥1 field; strict) | Updates only whitelisted Better Auth `user` fields; never email/role/password/banned. | 200 `BridgeUser` |
-| I3 | POST | `/api/internal/identity/users/:id/deactivate` | `{}` | Target must have `role="operator"`; sets `banned=true`, `banReason="Deactivated by admin"`, `banExpires=null`; deletes all `session` rows for the user. Idempotent. | 200 `BridgeUser` |
-| I4 | POST | `/api/internal/identity/users/:id/activate` | `{}` | Target must have `role="operator"`; sets `banned=false`, clears `banReason`/`banExpires`. Idempotent. | 200 `BridgeUser` |
-| I5 | DELETE | `/api/internal/identity/users/:id` | — | Target must have `role="operator"`; deletes Better Auth `user`, `session`, and `account` rows for that user. Express performs the unused check before calling. | 204 |
-
-`BridgeUser` = `{ id, name, email, phone, image, role, banned, banExpires, createdAt, updatedAt }` (no password hashes or account rows).
-- **Errors:** 400 `VALIDATION_ERROR`, 401 `UNAUTHORIZED` (missing/invalid secret), 404 `NOT_FOUND`, 409 `EMAIL_TAKEN` / `ROLE_NOT_ALLOWED`, 500 `INTERNAL_ERROR`. Express maps network/timeout/non-2xx upstream failures to 502 `UPSTREAM_ERROR` (except 409 `EMAIL_TAKEN`, 404 `NOT_FOUND`, 400 `VALIDATION_ERROR` passed through).
-- **Bootstrap:** `apps/web/scripts/bootstrap-admin.ts` invokes `IdentityAdminService.createUser` in-process with `role:"admin"` from env (`ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, optional `ADMIN_PHONE`); no HTTP endpoint creates admins.
+Superseded (2026-12-17 decision update): no internal secret-protected bridge routes. Operator identity operations are performed in Next.js server-only code guarded by Better Auth admin session; Better Auth remains the sole password/session authority. See `docs/DECISIONS.md` AD-04 (revised) and `docs/SECURITY.md �4`.
 
 ---
 

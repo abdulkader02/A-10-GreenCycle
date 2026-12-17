@@ -34,7 +34,7 @@ This roadmap decomposes GreenCycle into 16 small, sequential, independently test
 | P00 | Requirement Analysis & Planning | — | Approved planning docs + `AGENTS.md` |
 | P01 | Workspace, Tooling & Shared Foundation | P00 | Monorepo, strict TS, lint/test/build, env validation, `/api/health` |
 | P02 | Database Models, Indexes & Shared Contracts | P01 | Mongoose models/indexes, Zod schemas, enums/constants, DB connection |
-| P03 | Authentication & Identity (Better Auth) | P01, P02 | Register/login/Google/logout, JWT/JWKS, bootstrap admin, identity bridge |
+| P03 | Authentication & Identity (Better Auth) | P01, P02 | Register/login/Google/logout, JWT/JWKS, bootstrap admin, identity service foundation |
 | P04 | API Foundation, Security Middleware & Bridge Client | P02, P03 | Express pipeline, JWT verify, RBAC/ownership helpers, security middleware, bridge client |
 | P05 | Shared Services: Profile, Notifications & Uploads | P03, P04 | Profile API, in-app notifications API, ImgBB upload + URL validation, profile pages |
 | P06 | Public Website & App Shell | P02, P05 | Layout/theme/nav/footer, Home, Services, Categories (live), About/legal, public APIs |
@@ -177,7 +177,7 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
   - Admin page `/admin/operators`: list/search/filter, create operator dialog (temporary password with show/hide + copy optionally), detail view with profile/stats/recent requests/assigned requests link, edit, deactivate/activate confirmations, delete only when unused (disabled/explained otherwise).
   - Operator inactive status derived from `banned`; deactivation revokes sessions and blocks existing JWT via P04 user check.
 - **Acceptance criteria:** Admin creates operator → can log in with temporary password and lands on operator dashboard; duplicate email → 409; non-admin blocked; update cannot change role/email/banned; deactivate immediately blocks login/API; activate restores; delete unused works, delete referenced → 409 `OPERATOR_IN_USE`; operator detail stats correct on seeded data.
-- **Tests:** API integration tests incl. bridge mock for deactivate/delete, guard tests; UI smoke tests.
+- **Tests:** integration tests for admin-session guard, identity service calls, and delete-unused guard; UI smoke tests.
 - **Traceability:** FR-ADM-04 (operator management), FR-AUTH-07, SR-ADM-04; AD-04; CH-01 (pagination/search).
 
 ### P10 — Admin Collection Request Management
@@ -281,7 +281,7 @@ Resolve any remaining decision before its gate phase; record the outcome in `DEC
 - [ ] Production env vars set on web and API hosts (no secrets in repo; `NEXT_PUBLIC_*` only public URLs).
 - [ ] MongoDB Atlas database reachable from both services; indexes created (autoIndex/model sync or documented index script) on production DB.
 - [ ] Better Auth URL/trusted origins match deployed web origin; Google OAuth redirect URI configured.
-- [ ] Express CORS origin = deployed web origin; `BETTER_AUTH_JWKS_URL` resolves to deployed web; internal bridge URL + secret match between API and web.
+- [ ] Express CORS origin = deployed web origin; `BETTER_AUTH_JWKS_URL` resolves to deployed web.
 - [ ] Stripe webhook endpoint registered at `${API_URL}/api/payments/webhook` with `checkout.session.*` events and signing secret; Stripe keys active; smoke test payment succeeds and updates request to PAID.
 - [ ] ImgBB upload works from deployed API; Gemini chat works with deployed key (or clean 503 handled if intentionally disabled, but assignment requires Gemini configured).
 - [ ] Bootstrap admin executed; three demo accounts (customer, operator, admin) exist and log in on live URLs; credentials included in submission.

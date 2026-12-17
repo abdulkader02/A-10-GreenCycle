@@ -1,13 +1,30 @@
 import cors from "cors";
-import express, { type Express } from "express";
+import express, { type Express, type RequestHandler } from "express";
 import helmet from "helmet";
+import type { Role } from "@greencycle/shared";
 import { getDbStatus } from "./config/db.js";
 import { sendSuccess } from "./lib/errors.js";
+import {
+  createRequireAuth,
+  requireRole,
+  type RequireAuthOptions,
+} from "./middleware/auth.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { notFoundHandler } from "./middleware/notFound.js";
 
+export interface AppAuth {
+  requireAuth: RequestHandler;
+  requireRole: (...roles: Role[]) => RequestHandler;
+}
+
 export interface CreateAppOptions {
   webOrigin: string;
+  auth: RequireAuthOptions;
+  /**
+   * Module route registration seam. Production modules are wired here as their
+   * phases land; tests may mount isolated probe routes without shipping them.
+   */
+  configureRoutes?: (app: Express, auth: AppAuth) => void;
 }
 
 export function createApp(options: CreateAppOptions): Express {
@@ -25,12 +42,19 @@ export function createApp(options: CreateAppOptions): Express {
   );
   app.use(express.json({ limit: "1mb" }));
 
+  const auth: AppAuth = {
+    requireAuth: createRequireAuth(options.auth),
+    requireRole,
+  };
+
   app.get("/api/health", (_req, res) => {
     sendSuccess(res, {
       status: "ok",
       db: getDbStatus(),
     });
   });
+
+  options.configureRoutes?.(app, auth);
 
   app.use(notFoundHandler);
   app.use(errorHandler);

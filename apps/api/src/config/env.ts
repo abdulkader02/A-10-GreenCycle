@@ -3,12 +3,31 @@ import path from "node:path";
 import dotenv from "dotenv";
 import { z } from "zod";
 
+const trimmedUrl = (message: string) =>
+  z
+    .string()
+    .trim()
+    .url(message)
+    .transform((url) => url.replace(/\/+$/, ""));
+
+const optionalTrimmedUrl = z.preprocess(
+  (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+  trimmedUrl("BETTER_AUTH_JWKS_URL must be a valid URL").optional(),
+);
+
 const apiEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   MONGODB_URI: z.string().trim().min(1, "MONGODB_URI is required"),
   MONGODB_DB: z.string().trim().min(1).default("greencycle"),
-  WEB_ORIGIN: z.string().trim().url("WEB_ORIGIN must be a valid URL").default("http://localhost:3000"),
+  WEB_ORIGIN: z
+    .string()
+    .trim()
+    .url("WEB_ORIGIN must be a valid URL")
+    .default("http://localhost:3000")
+    .transform((url) => url.replace(/\/+$/, "")),
+  BETTER_AUTH_URL: trimmedUrl("BETTER_AUTH_URL must be a valid URL"),
+  BETTER_AUTH_JWKS_URL: optionalTrimmedUrl,
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;
@@ -23,6 +42,10 @@ export function parseApiEnv(input: Record<string, string | undefined>): ApiEnv {
     throw new Error(`Invalid API environment configuration: ${fields.join(", ")}`);
   }
   return result.data;
+}
+
+export function resolveJwksUrl(env: Pick<ApiEnv, "BETTER_AUTH_URL" | "BETTER_AUTH_JWKS_URL">): string {
+  return env.BETTER_AUTH_JWKS_URL ?? `${env.BETTER_AUTH_URL}/api/auth/jwks`;
 }
 
 export function loadApiEnv(): ApiEnv {

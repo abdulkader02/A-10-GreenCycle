@@ -13,7 +13,7 @@
 2. **Better Auth is the sole authentication authority.** It hashes passwords, manages sessions, OAuth linking, JWT issuance, and JWKS. Express verifies JWTs and authorizes; it never hashes or validates passwords.
 3. **Never trust the frontend for money or state.** Amounts, prices, status changes, and payment results are derived/verified server-side.
 4. **Single API surface for domain data.** All domain reads/writes go through Express. Next.js never writes domain collections directly.
-5. **Clear data ownership.** Better Auth collections are written only by Better Auth (or through the secret-protected Identity Bridge in Next.js); domain collections are written only by Express.
+5. **Clear data ownership.** Better Auth collections are written only by Better Auth (or trusted Next.js server-only identity helpers/actions guarded by admin session/bootstrap); domain collections are written only by Express.
 6. **Historical integrity by snapshots.** Requests keep their own category/price/area/customer copies.
 7. **Atomic, idempotent state changes.** Conditional updates on expected status; partial unique indexes for payment invariants; idempotent reconciliation.
 8. **Simplicity over framework maximalism.** One repository, two apps, one tiny shared package; no WebSockets, queues, Redis, or global state library unless a requirement demands it.
@@ -33,7 +33,6 @@ flowchart LR
     subgraph Web["apps/web — Next.js App Router (web origin)"]
       UI[Public pages + dashboards]
       BA[Better Auth handler /api/auth/*]
-      INT[Internal Identity Bridge /api/internal/identity/*]
     end
 
     subgraph Api["apps/api — Express.js (api origin)"]
@@ -54,8 +53,7 @@ flowchart LR
     BA -->|auth collections| DB
     REST --> AUTHZ --> SVC
     SVC -->|domain collections + read-only user| DB
-    SVC -->|HTTPS + internal secret| INT
-    INT -->|create/update/deactivate users via Better Auth| DB
+    SVC -.->|domain reads/guards only; no auth writes| DB
     SVC -->|create/retrieve sessions; verify webhooks| Stripe
     Stripe -->|signed webhook| REST
     SVC -->|upload image| Cloud
@@ -232,21 +230,15 @@ Route (method/path + middleware chain)
 8. Service performs atomic DB operations/aggregations, notifications.
 9. Controller returns envelope; error handler formats failures.
 
-### 5.3 Express ↔ Better Auth identity bridge
-Problem: Better Auth lives in Next.js; admin-protected identity operations (operator create/update/deactivate/delete, profile update) are initiated through Express where the admin/customer JWT is verified.
 
-Solution (single write path for Better Auth collections, secret-protected):
-- `apps/web/src/app/api/internal/identity/...` route handlers, protected by `x-internal-secret` (timing-safe compare against `INTERNAL_API_SECRET`; reject if absent; never exposed via CORS).
-- `apps/web/src/lib/identity-admin.ts` (`IdentityAdminService`):
-  - **createUser(input):** calls `auth.api.createUser({ body: { email, password, name, role, data: { phone, image? } } })`. Verified against Better Auth source: when called server-side without request/headers, `createUser` runs in trusted mode (no session), hashes password via Better Auth, enforces email uniqueness, applies admin-plugin role field. We pass `role: "operator"` (or `"admin"` only from bootstrap script) and never expose this route publicly.
-  - **updateProfile(userId, patch):** updates Better Auth `user` fields `name`, `phone`, `image` only (validated, whitelisted) via Better Auth's database (MongoClient collection `user`) or internal adapter; never touches email/password/role/banned here.
-  - **deactivate(userId):** sets `banned=true`, `banReason`, `banExpires=null` on `user` and deletes all `session` documents for that user (matches Better Auth admin ban semantics; Better Auth's session-create hook blocks banned logins, and Express rejects banned users immediately).
-  - **activate(userId):** sets `banned=false`, clears `banReason`/`banExpires`.
-  - **deleteUser(userId):** deletes `user`, `session`, and `account` documents for that Better Auth user (used only after Express verifies the Unused rule).
-- Express `modules/operators/identity.client.ts` calls these endpoints with `INTERNAL_API_URL` + secret via fetch with timeout; failures mapped to 502/409/404.
-- **Admin bootstrap script** (`apps/web/scripts/bootstrap-admin.ts`) runs server-side with env `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` (optional phone); idempotent: if an admin role user already exists → exit; else call `auth.api.createUser({ body: { role: "admin", ... } })` via IdentityAdminService. Never exposed as HTTP route.
-- Why not let the browser call Better Auth admin endpoints directly? Keeps a single admin API (Express), allows Express to enforce domain guards (operator-in-use, validation) before identity mutations, and avoids splitting operator management across two origins/contracts. (See AD-04.)
-- Better Auth remains sole hasher/authenticator. Direct field updates are limited to documented Better Auth user/session fields (verified against Better Auth schema) and contain no password logic.
+### 5.3 Operator identity management (revised)
+
+Better Auth lives in Next.js and owns password hashing/sessions. Admin/operator identity mutations are implemented as Next.js server-only operations guarded by Better Auth admin session (no internal secret bridge).
+
+- `apps/web/src/lib/identity-admin.ts` + `identity-store.ts` provide trusted server-side helpers.
+- Stage 6 admin actions will verify admin session/role, enforce domain rules (e.g. operator unused before delete), then call identity service.
+- Bootstrap script creates first admin idempotently via trusted `createUser`.
+- Better Auth remains the sole password/session authority.
 
 ### 5.4 Module summary
 
@@ -255,13 +247,13 @@ Solution (single write path for Better Auth collections, secret-protected):
 | `categories` | Public active list/detail; admin CRUD, used-check, delete/deactivate, image URL validation |
 | `areas` | Active list for auth users; admin CRUD, used-check |
 | `recycling-centers` | Active list for operators; admin CRUD (OD-01), used-check |
-| `operators` | Admin list/detail/stats/assigned requests/create/update/activate/deactivate/delete; identity bridge client; reads Better Auth `user` (role operator) + requests |
+| `operators` | Admin operator domain reads/stats/listing (Stage 6) and domain delete-usage guards; identity mutations performed by Next.js admin-session-checked server actions via trusted identity service |
 | `requests` | Customer create/list/detail/cancel (create requires valid profile phone — OD-04; cancel in REQUESTED/APPROVED/SCHEDULED); admin approve/reassign, reject (`REQUESTED` only — OD-05), cancel, delete; operator list/detail/schedule/collection/confirm-fee; shared transitions, fee math, request numbers, snapshots, notifications |
 | `payments` | Stripe client wrapper; checkout creation; verify; webhook; reconciliation; payment history/details; webhook events |
 | `recycling` | Record recycling validation/update; complete request |
 | `notifications` | Create (internal helper), list, unread count, mark read/read-all |
 | `uploads` | Multer memory + file-type/magic check; ImgBB upload; purpose/role map |
-| `profile` | GET/PATCH own profile through identity bridge |
+| `profile` | GET/PATCH own profile (Stage 5) via trusted server-side identity service |
 | `ai` | Gemini call with system instruction, validation, timeout, error mapping, rate limit |
 | `dashboard` | Customer/operator/admin aggregation services (MongoDB pipelines) |
 | `health` | `GET /api/health` |
@@ -390,7 +382,7 @@ Response policy: resource missing → 404; exists but caller lacks ownership →
 
 | Collection | Owner (writes) | Readers | Notes |
 |---|---|---|---|
-| `user`, `session`, `account`, `verification`, `jwks` | Better Auth (via Next.js handlers or Identity Bridge) | Express read-only `user` projection | Never write auth collections from Express directly; Identity Bridge is the only non-Better-Auth-HTTP writer and uses Better Auth APIs for account creation |
+| `user`, `session`, `account`, `verification`, `jwks` | Better Auth (handlers, trusted server-only Next.js code/bootstrap) | Express read-only `user` projection | Never write auth collections from Express directly |
 | `wastecategories`, `serviceareas`, `recyclingcenters`, `collectionrequests`, `payments`, `stripewebhookevents`, `notifications` | Express API only | Express API; Next.js via REST only | Next server components fetch Express public API; no direct Mongoose in Next |
 
 - Shared MongoDB database (`MONGODB_DB`), single connection string.
@@ -445,16 +437,16 @@ Response policy: resource missing → 404; exists but caller lacks ownership →
 | Stripe webhook | Verify signature; 400 invalid; 500 on processing error for retry | none (server-to-server) |
 | ImgBB | 30s timeout; 502 | "Image upload failed, try again" |
 | Gemini | 20s timeout; 502/504; 503 if key missing | chat error bubble + retry |
-| Identity bridge | 10s timeout; 502/503 | admin action error. Creation is not cross-service transactional: if Better Auth created the user but the response was lost, retry returns 409 `EMAIL_TAKEN`; admin can refresh and see the new operator |
+| Identity service (Next server-only) | handled in-process | admin action error returned by server action/API; duplicate email maps to 409 `EMAIL_TAKEN` |
 
 ---
 
 ## 11. Deployment Topology (target; providers finalized in Phase 16)
 
 - `apps/web` → Vercel (or Node host supporting Next.js) at `WEB_URL` / `BETTER_AUTH_URL`.
-- `apps/api` → Render/Railway/Fly/VPS Node service at `API_URL`, CORS origin `WEB_URL`, outbound access to web `/api/auth/jwks` and `/api/internal/identity/*`, Stripe, ImgBB, Gemini.
+- `apps/api` → Render/Railway/Fly/VPS Node service at `API_URL`, CORS origin `WEB_URL`, outbound access to web `/api/auth/jwks`, Stripe, ImgBB, Gemini.
 - MongoDB → Atlas (replica set) with separate DB name per environment; IP access configured for both services.
-- Env sets: web (`MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, Google creds, `INTERNAL_API_SECRET`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WEB_URL`, site contact/social config) and api (`PORT`, `NODE_ENV`, `MONGODB_URI`, `MONGODB_DB`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL?`, `INTERNAL_API_URL`, `INTERNAL_API_SECRET`, Stripe keys + required `STRIPE_CURRENCY=bdt` with no default [BDT, 100 poisha = 1 BDT], Gemini key/model, `IMGBB_API_KEY`, upload limits).
+- Env sets: web (`MONGODB_URI`, `MONGODB_DB`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, Google creds, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WEB_URL`, site contact/social config) and api (`PORT`, `NODE_ENV`, `MONGODB_URI`, `MONGODB_DB`, `WEB_ORIGIN`, `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL?`, Stripe keys + required `STRIPE_CURRENCY=bdt` with no default [BDT, 100 poisha = 1 BDT], Gemini key/model, `IMGBB_API_KEY`, upload limits).
 - HTTPS everywhere; secure cookies in production.
 - Deployment steps and demo data in `ROADMAP.md` Phase 16.
 

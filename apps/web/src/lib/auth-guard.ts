@@ -3,7 +3,7 @@ import type { Role } from "@greencycle/shared";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "./auth";
-import { isRole, ROLE_HOME_PATHS, roleHomePath } from "./auth-redirect";
+import { isRole, ROLE_HOME_PATHS } from "./auth-redirect";
 
 export async function getServerSession() {
   return auth.api.getSession({ headers: await headers() });
@@ -24,7 +24,7 @@ export async function requireRole(role: Role) {
     redirect("/login");
   }
   if (actualRole !== role) {
-    redirect(roleHomePath(actualRole));
+    redirect("/access-denied");
   }
 
   return session;

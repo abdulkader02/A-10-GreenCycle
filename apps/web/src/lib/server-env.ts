@@ -6,7 +6,6 @@ const webServerEnvSchema = z.object({
   MONGODB_DB: z.string().trim().min(1).default("greencycle"),
   BETTER_AUTH_SECRET: z.string().trim().min(32, "BETTER_AUTH_SECRET must be at least 32 chars"),
   BETTER_AUTH_URL: z.string().trim().url("BETTER_AUTH_URL must be a valid URL"),
-  INTERNAL_API_SECRET: z.string().trim().min(32, "INTERNAL_API_SECRET must be at least 32 chars"),
 });
 
 export type WebServerEnv = z.infer<typeof webServerEnvSchema>;

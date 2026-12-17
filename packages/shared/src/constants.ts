@@ -1,6 +1,7 @@
 /**
  * Framework-agnostic domain constants and enums shared across web and API.
- * Note: Platform currency is intentionally NOT defined here (OD-03 open).
+ * Platform currency is BDT (OD-03 resolved 2026-12-17) and remains env-provided
+ * (`STRIPE_CURRENCY=bdt`, no hardcoded default in code).
  */
 
 export const ROLES = ["customer", "operator", "admin"] as const;

@@ -14,7 +14,7 @@ This document defines the security requirements, trust boundaries, controls, and
 1. **Zero trust in the browser.** Every route guard, role check, hidden button, calculated fee, payment status, or upload validation in the frontend is UX only. Express re-validates and re-authorizes every protected operation.
 2. **Backend owns business logic and money.** Fees, final fees, request state transitions, recycling validation, dashboard metrics, and payment reconciliation are computed only in Express services. No client-supplied amount, price, currency, status, role, or owner field is accepted.
 3. **Better Auth is the sole authentication authority.** Better Auth hashes and verifies passwords, manages sessions, Google OAuth, JWT issuance, and JWKS. Neither Express nor domain code hashes, compares, or stores passwords.
-4. **Single write path per collection.** Domain collections are written only by Express. Better Auth collections are written only by Better Auth (via its HTTP handlers, trusted server API, or the Internal Identity Bridge / bootstrap script). No cross-writes.
+4. **Single write path per collection.** Domain collections are written only by Express. Better Auth collections are written only by Better Auth (via its HTTP handlers, trusted server API in Next.js server-only code, or bootstrap script). No cross-writes.
 5. **Secrets stay server-side.** Stripe, Gemini, ImgBB, MongoDB, Better Auth, internal bridge, and bootstrap secrets exist only in server environment variables; none may appear in browser bundles, repository files, logs, or API responses.
 6. **Verify with the source of truth.** Payment state comes only from Stripe server-side verification (webhook signature or session/PaymentIntent retrieval). Never from query params, redirect URLs, localStorage, or client requests.
 
@@ -26,7 +26,7 @@ This document defines the security requirements, trust boundaries, controls, and
 | B2 | Browser | Express `/api/*` | `Authorization: Bearer <Better Auth JWT>` verified via JWKS | Express RBAC + ownership + authoritative user lookup | Untrusted |
 | B3 | Browser | Express `/api/uploads/image` | Bearer JWT + purpose/role map | Express | Untrusted file |
 | B4 | Stripe | Express `/api/payments/webhook` | Stripe signature (`Stripe-Signature`) with raw body | Event allowlist + idempotent reconciliation | Untrusted until verified |
-| B5 | Express | Next.js `/api/internal/identity/*` | `x-internal-secret` (timing-safe) over HTTPS | Route-level field/role restrictions | Trusted caller, strict schema |
+| B5 | Browser/Admin UI | Next.js admin server action/route handler | Better Auth session cookie + server-side admin role check | Admin-only field/role restrictions | Untrusted input, trusted server-side execution |
 | B6 | Express | MongoDB / Stripe / ImgBB / Gemini | Server credentials from env | Least privilege | Trusted infra |
 | B7 | Browser | Stripe Checkout (external origin) | Stripe-hosted page | Stripe | Card data never touches GreenCycle servers |
 
@@ -118,18 +118,15 @@ A failure at any UI layer must still be blocked by Express. No endpoint relies s
 
 ---
 
-## 4. Internal Identity Bridge Security
+## 4. Operator Identity Mutation Security (revised)
 
-The bridge exists because Better Auth lives in Next.js while Admin/Profile mutations are authorized in Express (AD-04). It is a high-value target and MUST be locked down:
+No internal secret bridge is used.
 
-- **Routes:** `/api/internal/identity/*` handled only by Next.js route handlers; method+path allowlist; `runtime = "nodejs"`; JSON only; strict Zod schemas. Not linked from any UI; no CORS headers granted; no browser cookies or sessions consulted.
-- **Authentication:** header `x-internal-secret` MUST equal `INTERNAL_API_SECRET` using `crypto.timingSafeEqual` on equal-length buffers (hash both sides to fixed length before compare to avoid length leaks). Missing/mismatched header → 401 `UNAUTHORIZED` with no detail. If `INTERNAL_API_SECRET` is unset/empty or too short (<32 chars) the route MUST fail closed (503/500) — never allow empty-secret matching.
-- **Network posture:** production bridge MUST be reachable only over HTTPS from the Express service; do not advertise it. In serverless deployment, both services share the same secret and the route refuses direct browser use because the secret is server-only; optionally add an `Origin` rejection guard (reject requests carrying browser `Origin`/`Referer` with 403) as defense in depth. Local development uses localhost.
-- **Authorization inside bridge:** create route accepts `role: "operator"` ONLY; `role: "admin"` or any other role is rejected 409/400 `ROLE_NOT_ALLOWED`. Deactivate/activate/delete routes MUST verify target user's current role is `operator` (refuse admin/customer targets). Profile update route is limited to whitelisted fields and cannot alter role/email/password/ban fields. Admin creation is available only in-process through the bootstrap script, never via the HTTP bridge.
-- **Data minimization:** bridge responses return only `BridgeUser` fields (no password hashes, account tokens, sessions list).
-- **Express client:** sends secret only to configured `INTERNAL_API_URL` over HTTPS (localhost HTTP in dev); 10 s timeout; never logs the secret or full request headers; maps network/timeout to 502 `UPSTREAM_ERROR`; passes through only expected 400/404/409 errors.
-- **Consistency of delete/deactivate:** Express checks prerequisites (e.g., operator unused) before calling the bridge; a failure after partial success is handled by retry/idempotency (see `ARCHITECTURE.md §14`). Deactivate/activate are idempotent.
-- **Direct DB writes avoided:** bridge uses Better Auth APIs (`auth.api.createUser`) or tightly scoped helpers on Better Auth's `user`/`session`/`account` collections for the operations above; it never touches domain collections. Better Auth remains the sole password/session implementation.
+- Operator identity mutations (create/update/deactivate/activate/delete) run in Next.js server-only code and must require an authenticated Better Auth admin session (`auth.api.getSession`) plus authoritative admin role/active-account checks before any mutation.
+- Use trusted Better Auth server APIs / narrow identity service helpers only; never expose Better Auth admin endpoints to the browser for these operations.
+- Restrict fields strictly: create operator only with allowed role `operator`; profile updates whitelist `name/phone/image`; never allow role/email/password/banned escalation from client input.
+- Deactivate/activate target operator users only; delete target operator users only after the documented unused-request-reference check passes (409 `OPERATOR_IN_USE` otherwise).
+- Bootstrap admin creation remains server-side script only (idempotent), never an HTTP route.
 
 ---
 
@@ -228,7 +225,7 @@ Payments are the highest-risk business area. Controls are mandatory and testable
 | API | `MONGODB_URI`, `MONGODB_DB` | Yes | Domain collections read/write; auth user read-only projection |
 | API | `WEB_ORIGIN` | No | CORS allowlist (single origin) |
 | API | `BETTER_AUTH_URL`, `BETTER_AUTH_JWKS_URL` | No | JWT issuer/audience + JWKS URL |
-| API | `INTERNAL_API_URL`, `INTERNAL_API_SECRET` | Secret | Identity bridge base URL + shared secret |
+
 | API | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_CURRENCY` | Secret (keys); currency non-secret | Never log keys; `STRIPE_CURRENCY=bdt` required from env with no default (OD-03 currency resolved: BDT, 100 poisha = 1 BDT) |
 | API | `GEMINI_API_KEY`, `GEMINI_MODEL` | Secret | Key never in client; model configurable |
 | API | `IMGBB_API_KEY` | Secret | Server upload only (never `NEXT_PUBLIC_`) |
@@ -238,7 +235,7 @@ Payments are the highest-risk business area. Controls are mandatory and testable
 - Each app validates env at boot with Zod (`env.ts`) and fails fast listing missing/invalid variable names — never values. Server modules that read secrets must not be imported into client components (`server-only` import guard recommended).
 - Provide `.env.example` with empty/placeholder values and documentation; `.env*` files (except `.env.example`) are git-ignored. No real credentials committed to the repository or planning docs.
 - Rotate secrets immediately if exposed (Stripe keys, Gemini key, `IMGBB_API_KEY`, Better Auth secret, internal secret, DB credentials). Rotation of `BETTER_AUTH_SECRET` invalidates sessions/JWKS as expected.
-- Logging must never include Authorization headers, cookies, tokens, passwords, `INTERNAL_API_SECRET`, Stripe payload secrets, Gemini keys, `IMGBB_API_KEY`, DB URIs, or unnecessary customer PII.
+- Logging must never include Authorization headers, cookies, tokens, passwords, Stripe payload secrets, Gemini keys, `IMGBB_API_KEY`, DB URIs, or unnecessary customer PII.
 
 ---
 
