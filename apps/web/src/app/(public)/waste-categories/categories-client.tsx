@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,7 +32,9 @@ export function CategoriesClient({ categories }: { categories: PublicCategory[] 
               <p className="font-medium text-emerald-800">{formatBdtFromMinor(cat.pricePerKgMinor)} / kg</p>
               <div className="flex flex-wrap gap-2 pt-1">
                 <Button type="button" variant="outline" size="sm" onClick={() => setSelected(cat)}>Learn more</Button>
-                <Button type="button" size="sm" disabled aria-disabled="true" title="Coming soon in Stage 7">Request Pickup (Coming soon)</Button>
+                <Link href="/dashboard/request-pickup" className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-700 px-3 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                  Request Pickup
+                </Link>
               </div>
             </CardContent>
           </Card>
