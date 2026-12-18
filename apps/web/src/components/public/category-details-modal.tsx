@@ -1,8 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import type { PublicCategory } from "@/lib/public-api";
 
@@ -65,8 +65,9 @@ export function CategoryDetailsModal({ category, onClose }: Props) {
               <p className="mt-1 text-sm text-slate-700">{formatBdtFromMinor(category.pricePerKgMinor)} per kg</p>
             </div>
             <div className="pt-2">
-              <Button type="button" disabled aria-disabled="true" title="Coming soon in Stage 7">Request Pickup (Coming soon)</Button>
-              <p className="mt-2 text-xs text-slate-500">Pickup requests will be available in Stage 7.</p>
+              <Link href="/dashboard/request-pickup" className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-700 px-3 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+                Request Pickup
+              </Link>
             </div>
           </div>
         </div>
