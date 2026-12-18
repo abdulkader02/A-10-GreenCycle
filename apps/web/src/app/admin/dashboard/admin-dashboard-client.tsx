@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";

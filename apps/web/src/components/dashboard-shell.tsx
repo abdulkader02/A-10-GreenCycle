@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 import { Leaf, Menu, Shield, Truck } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { DashboardNavLinks, type DashboardNavItem } from "@/components/dashboard-nav";

@@ -1,4 +1,4 @@
-﻿import { DashboardShell } from "@/components/dashboard-shell";
+import { DashboardShell } from "@/components/dashboard-shell";
 import { requireRole } from "@/lib/auth-guard";
 
 export default async function OperatorLayout({

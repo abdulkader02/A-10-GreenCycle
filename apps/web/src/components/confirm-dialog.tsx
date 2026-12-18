@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";

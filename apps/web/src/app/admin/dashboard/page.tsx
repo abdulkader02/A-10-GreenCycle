@@ -1,4 +1,4 @@
-﻿import { requireRole } from "@/lib/auth-guard";
+import { requireRole } from "@/lib/auth-guard";
 import { AdminDashboardClient } from "./admin-dashboard-client";
 
 export default async function AdminDashboardPage() {
