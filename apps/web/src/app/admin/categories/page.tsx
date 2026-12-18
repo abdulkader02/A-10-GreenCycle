@@ -131,7 +131,7 @@ export default function AdminCategoriesPage() {
     setUploading(true);
     try {
       const fd = new FormData();
-      fd.append("purpose", "waste-category");
+      fd.append("purpose", "category-image");
       fd.append("file", file);
       const res = await apiFetch<UploadResponse>("/api/uploads/image", { method: "POST", body: fd });
       setForm((p) => ({ ...p, imageUrl: res.data.url, imageId: "" }));

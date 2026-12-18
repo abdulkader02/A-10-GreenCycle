@@ -132,4 +132,39 @@ describe("POST /api/uploads/image", () => {
     });
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
+
+  it("rejects legacy waste-category purpose and accepts admin category-image JPEG upload", async () => {
+    const app = makeApp("admin");
+    const token = await tokenFor(privateKey);
+
+    // Purpose validation happens before file validation.
+    const bad = await request(app)
+      .post("/api/uploads/image")
+      .set("Authorization", `Bearer ${token}`)
+      .field("purpose", "waste-category")
+      .attach("file", Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), { filename: "a.jpg", contentType: "image/jpeg" });
+    expect(bad.status).toBe(400);
+    expect(bad.body.error.code).toBe("VALIDATION_ERROR");
+    expect(bad.body.error.message).toBe("A valid upload purpose is required");
+
+    process.env.IMGBB_API_KEY = "test-imgbb-key";
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        success: true,
+        data: { id: "jpg1", url: "https://i.ibb.co/abc/cat.jpg", display_url: "https://i.ibb.co/abc/cat.jpg", width: "1", height: "1", size: "100" },
+      }),
+    }));
+    // Minimal JPEG (SOI + APP0/JFIF + EOI) accepted by file-type.
+    const jpeg = Buffer.from("ffd8ffe000104a46494600010100000100010000fffe00004153434949ffd9", "hex");
+    const ok = await request(app)
+      .post("/api/uploads/image")
+      .set("Authorization", `Bearer ${token}`)
+      .field("purpose", "category-image")
+      .attach("file", jpeg, { filename: "category.jpg", contentType: "image/jpeg" });
+    expect(ok.status).toBe(201);
+    expect(ok.body.success).toBe(true);
+    expect(ok.body.data.purpose).toBe("category-image");
+    expect(ok.body.data.format).toBe("jpeg");
+  });
 });
