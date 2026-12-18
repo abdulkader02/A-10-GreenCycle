@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { TIME_SLOT_LABELS, type TimeSlot } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +34,10 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
   const [rejectOpen, setRejectOpen] = useState(false); const [rejectReason, setRejectReason] = useState("");
   const [reassignOpen, setReassignOpen] = useState(false); const [reassignOp, setReassignOp] = useState("");
   const [cancelOpen, setCancelOpen] = useState(false); const [cancelReason, setCancelReason] = useState("");
+  const [approveConfirmOpen, setApproveConfirmOpen] = useState(false);
+  const [rejectConfirmOpen, setRejectConfirmOpen] = useState(false);
+  const [reassignConfirmOpen, setReassignConfirmOpen] = useState(false);
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
@@ -90,7 +95,7 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
               {activeOps.map(o => <option key={o.id} value={o.id}>{o.name} ({o.email})</option>)}
             </select>
           </div>
-          <div className="flex gap-2"><Button disabled={busy || !approveOp} onClick={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/approve`, { method: "POST", body: { operatorId: approveOp } }); setApproveOpen(false); setApproveOp(""); setNotice("Request approved."); })}>{busy ? "Saving..." : "Confirm approve"}</Button><Button variant="outline" disabled={busy} onClick={() => setApproveOpen(false)}>Close</Button></div>
+          <div className="flex gap-2"><Button disabled={busy || !approveOp} onClick={() => setApproveConfirmOpen(true)}>{busy ? "Saving..." : "Confirm approve"}</Button><Button variant="outline" disabled={busy} onClick={() => setApproveOpen(false)}>Close</Button></div>
         </CardContent></Card>
       )}
 
@@ -100,7 +105,7 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
             <textarea id="reject-reason" className="min-h-[90px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={rejectReason} onChange={(e) => setRejectReason(e.target.value)} maxLength={500} />
             <p className="text-xs text-slate-500">Plain text, 3-500 characters. Shown to customer.</p>
           </div>
-          <div className="flex gap-2"><Button disabled={busy || rejectReason.trim().length < 3} onClick={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/reject`, { method: "POST", body: { reason: rejectReason.trim() } }); setRejectOpen(false); setRejectReason(""); setNotice("Request rejected."); })}>{busy ? "Saving..." : "Confirm reject"}</Button><Button variant="outline" disabled={busy} onClick={() => setRejectOpen(false)}>Close</Button></div>
+          <div className="flex gap-2"><Button disabled={busy || rejectReason.trim().length < 3} onClick={() => setRejectConfirmOpen(true)}>{busy ? "Saving..." : "Confirm reject"}</Button><Button variant="outline" disabled={busy} onClick={() => setRejectOpen(false)}>Close</Button></div>
         </CardContent></Card>
       )}
 
@@ -112,7 +117,7 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
               {activeOps.map(o => <option key={o.id} value={o.id}>{o.name} ({o.email})</option>)}
             </select>
           </div>
-          <div className="flex gap-2"><Button disabled={busy || !reassignOp} onClick={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/reassign`, { method: "POST", body: { operatorId: reassignOp } }); setReassignOpen(false); setReassignOp(""); setNotice("Operator reassigned."); })}>{busy ? "Saving..." : "Confirm reassign"}</Button><Button variant="outline" disabled={busy} onClick={() => setReassignOpen(false)}>Close</Button></div>
+          <div className="flex gap-2"><Button disabled={busy || !reassignOp} onClick={() => setReassignConfirmOpen(true)}>{busy ? "Saving..." : "Confirm reassign"}</Button><Button variant="outline" disabled={busy} onClick={() => setReassignOpen(false)}>Close</Button></div>
         </CardContent></Card>
       )}
 
@@ -122,9 +127,14 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
           <div className="space-y-1"><Label htmlFor="cancel-reason">Reason (optional)</Label>
             <textarea id="cancel-reason" className="min-h-[80px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} maxLength={500} />
           </div>
-          <div className="flex gap-2"><Button disabled={busy} className="bg-red-600 hover:bg-red-700 text-white" onClick={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/cancel`, { method: "POST", body: cancelReason.trim() ? { reason: cancelReason.trim() } : {} }); setCancelOpen(false); setCancelReason(""); setNotice("Request cancelled."); })}>{busy ? "Saving..." : "Confirm cancel"}</Button><Button variant="outline" disabled={busy} onClick={() => setCancelOpen(false)}>Close</Button></div>
+          <div className="flex gap-2"><Button disabled={busy} className="bg-red-600 hover:bg-red-700 text-white" onClick={() => setCancelConfirmOpen(true)}>{busy ? "Saving..." : "Confirm cancel"}</Button><Button variant="outline" disabled={busy} onClick={() => setCancelOpen(false)}>Close</Button></div>
         </CardContent></Card>
       )}
+
+      <ConfirmDialog open={approveConfirmOpen} title="Confirm approval" description="Approve this request and assign the selected operator? The customer and operator will be notified." confirmLabel="Approve request" busy={busy} onCancel={() => setApproveConfirmOpen(false)} onConfirm={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/approve`, { method: "POST", body: { operatorId: approveOp } }); setApproveConfirmOpen(false); setApproveOpen(false); setApproveOp(""); setNotice("Request approved."); })} />
+      <ConfirmDialog open={rejectConfirmOpen} title="Confirm rejection" description="Reject this request? The customer will be notified with the reason you provided." confirmLabel="Reject request" confirmVariant="destructive" busy={busy} onCancel={() => setRejectConfirmOpen(false)} onConfirm={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/reject`, { method: "POST", body: { reason: rejectReason.trim() } }); setRejectConfirmOpen(false); setRejectOpen(false); setRejectReason(""); setNotice("Request rejected."); })} />
+      <ConfirmDialog open={reassignConfirmOpen} title="Confirm reassignment" description="Reassign this request to the selected operator? Both operators and the customer will be notified." confirmLabel="Reassign operator" busy={busy} onCancel={() => setReassignConfirmOpen(false)} onConfirm={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/reassign`, { method: "POST", body: { operatorId: reassignOp } }); setReassignConfirmOpen(false); setReassignOpen(false); setReassignOp(""); setNotice("Operator reassigned."); })} />
+      <ConfirmDialog open={cancelConfirmOpen} title="Confirm cancellation" description="Cancel this request? This cannot be undone and the customer/operator (if assigned) will be notified." confirmLabel="Cancel request" confirmVariant="destructive" busy={busy} onCancel={() => setCancelConfirmOpen(false)} onConfirm={() => void run(async () => { await apiFetch(`/api/admin/requests/${id}/cancel`, { method: "POST", body: cancelReason.trim() ? { reason: cancelReason.trim() } : {} }); setCancelConfirmOpen(false); setCancelOpen(false); setCancelReason(""); setNotice("Request cancelled."); })} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card><CardHeader><CardTitle className="text-base">Customer & pickup</CardTitle></CardHeader><CardContent className="space-y-2 text-sm text-slate-700">

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { TIME_SLOT_LABELS, type TimeSlot } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { getCheckoutErrorMessage } from "@/lib/payment-errors";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import { Button } from "@/components/ui/button";
@@ -41,6 +42,7 @@ export function RequestDetailClient({ id }: { id: string }) {
   const [notice, setNotice] = useState<string | null>(created ? "Request submitted. The saved estimate below was calculated by the server." : null);
   const [cancelBusy, setCancelBusy] = useState(false);
   const [showCancel, setShowCancel] = useState(false);
+  const [showPayConfirm, setShowPayConfirm] = useState(false);
   const [reason, setReason] = useState("");
   const [payBusy, setPayBusy] = useState(false);
   const verifiedRef = useRef(false);
@@ -138,7 +140,7 @@ export function RequestDetailClient({ id }: { id: string }) {
                 This pickup fee is too small to pay by card yet. Please contact support.
               </p>
             ) : (
-              <Button onClick={() => void doPay()} disabled={payBusy} className="bg-emerald-700 text-white hover:bg-emerald-800">
+              <Button onClick={() => setShowPayConfirm(true)} disabled={payBusy} className="bg-emerald-700 text-white hover:bg-emerald-800">
                 {payBusy ? "Redirecting..." : "Pay now"}
               </Button>
             )}
@@ -146,22 +148,40 @@ export function RequestDetailClient({ id }: { id: string }) {
         </Card>
       )}
 
-      {showCancel && (
-        <Card className="border-amber-200">
-          <CardHeader><CardTitle className="text-base">Cancel request</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            <p className="text-sm text-slate-700">Are you sure you want to cancel this request? This cannot be undone.</p>
-            <label className="block space-y-1">
-              <span className="text-sm font-medium text-slate-700">Reason (optional)</span>
-              <textarea className="min-h-[80px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
-            </label>
-            <div className="flex gap-2">
-              <Button disabled={cancelBusy} onClick={() => void doCancel()} className="bg-red-600 hover:bg-red-700 text-white">{cancelBusy ? "Cancelling..." : "Confirm cancel"}</Button>
-              <Button variant="outline" disabled={cancelBusy} onClick={() => setShowCancel(false)}>Keep request</Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <ConfirmDialog
+        open={!!showPayConfirm && !!doc?.paymentQuote && (doc.paymentQuote.usdAmountMinor ?? 0) >= 50}
+        title="Confirm payment"
+        description="Review the amount before continuing to Stripe. You will be redirected to Stripe Checkout."
+        confirmLabel="Continue to Stripe"
+        cancelLabel="Back"
+        busy={payBusy}
+        onCancel={() => setShowPayConfirm(false)}
+        onConfirm={() => void doPay()}
+      >
+        {doc?.paymentQuote ? (
+          <div className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700 space-y-1">
+            <p><span className="font-medium">Amount (BDT):</span> {formatBdtFromMinor(doc.paymentQuote.bdtAmountMinor)}</p>
+            <p><span className="font-medium">You will be charged:</span> {(doc.paymentQuote.usdAmountMinor / 100).toFixed(2)} USD ({doc.paymentQuote.usdAmountMinor} cents)</p>
+          </div>
+        ) : null}
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={showCancel}
+        title="Cancel request"
+        description="Are you sure you want to cancel this request? This cannot be undone."
+        confirmLabel="Confirm cancel"
+        cancelLabel="Keep request"
+        confirmVariant="destructive"
+        busy={cancelBusy}
+        onCancel={() => setShowCancel(false)}
+        onConfirm={() => void doCancel()}
+      >
+        <label className="block space-y-1">
+          <span className="text-sm font-medium text-slate-700">Reason (optional)</span>
+          <textarea className="min-h-[80px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} />
+        </label>
+      </ConfirmDialog>
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>

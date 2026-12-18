@@ -280,3 +280,9 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 - **No seed scripts / no isSeed markers in this stage:** per approval, no dev seed scripts and no `isSeed`/`seedBatchId` model/auth changes. Dashboards show real zero/empty states when data is absent.
 - **Charts:** `recharts@3.11.3` (exact) added to web after dry-run/approval; peer-compatible with React 19.
 - **Verification status:** aggregation correctness verified by mocked API tests (shape, role scoping, 12-month zero-fill, paidAt-only revenue, empty zeros). Real-data correctness is unverified until real flows run against real data. Pending: real Stripe checkout/webhook/verify E2E (supported-country account), deployed-host smoke/E2E (Vercel+API+Atlas), real-data dashboard check.
+
+
+## 10. Stage 14 Polish Notes (2026-12-18)
+
+- **Admin request delete UI intentionally not added.** Delete remains backend-guarded (requests with collection/payment records must not be deleted). Spec requires delete UI only for categories, areas, centers, and operators; admin request actions are approve/reject/reassign/cancel. No API change.
+- **Confirm dialogs (UI):** explicit confirm dialogs added for customer cancel/payment-continue (USD+BDT shown, checkout unchanged), operator confirm-fee/mark-completed, and admin approve/reject/reassign/cancel.

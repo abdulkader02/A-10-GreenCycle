@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TIME_SLOT_LABELS, TIME_SLOTS, UPLOAD_PURPOSES, type TimeSlot } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +34,8 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmFeeOpen, setConfirmFeeOpen] = useState(false);
+  const [completeOpen, setCompleteOpen] = useState(false);
 
   // schedule
   const [scheduleDate, setScheduleDate] = useState("");
@@ -208,7 +211,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
       {canConfirmFee && (
         <Card className="border-emerald-200"><CardHeader><CardTitle className="text-base">Confirm final fee</CardTitle></CardHeader><CardContent className="space-y-3">
           <p className="text-sm text-slate-700">Server-calculated final fee (saved): <span className="font-semibold">{formatBdtFromMinor(doc.finalFeeMinor ?? 0)}</span>. Confirming will move request to AWAITING_PAYMENT.</p>
-          <Button disabled={busy} onClick={() => void run(async () => { await apiFetch(`/api/operator/requests/${id}/confirm-fee`, { method: "POST", body: {} }); setNotice("Final fee confirmed. Request is now awaiting payment."); })}>{busy ? "Confirming..." : "Confirm final fee"}</Button>
+          <Button disabled={busy} onClick={() => setConfirmFeeOpen(true)}>{busy ? "Confirming..." : "Confirm final fee"}</Button>
         </CardContent></Card>
       )}
 
@@ -285,7 +288,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
           {canComplete && (
             <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
               <p className="text-sm text-emerald-900">All recycling items are processed. You can mark this request as completed.</p>
-              <div className="mt-2"><Button disabled={busy} onClick={() => void run(async () => { await apiFetch(`/api/operator/requests/${id}/complete`, { method: "POST", body: {} }); setNotice("Request marked as completed."); })}>{busy ? "Completing..." : "Mark completed"}</Button></div>
+              <div className="mt-2"><Button disabled={busy} onClick={() => setCompleteOpen(true)}>Mark completed</Button></div>
             </div>
           )}
         </CardContent></Card>
@@ -294,6 +297,25 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
       <Card><CardHeader><CardTitle className="text-base">Status timeline</CardTitle></CardHeader><CardContent>
         {doc.statusHistory?.length ? <ol className="space-y-3">{doc.statusHistory.map((h, i) => (<li key={i} className="border-l-2 border-emerald-200 pl-3"><p className="text-sm font-medium text-slate-900">{h.status}</p><p className="text-xs text-slate-500">{fmt(h.at)}{h.byRole ? ` | ${h.byRole}` : ""}</p>{h.note && <p className="text-xs text-slate-600">{h.note}</p>}</li>))}</ol> : <p className="text-sm text-slate-600">No history yet.</p>}
       </CardContent></Card>
+
+      <ConfirmDialog
+        open={confirmFeeOpen}
+        title="Confirm final fee"
+        description="Confirm the server-calculated final fee and move this request to Awaiting Payment? This action is controlled by the server and cannot be undone."
+        confirmLabel="Confirm fee"
+        busy={busy}
+        onCancel={() => setConfirmFeeOpen(false)}
+        onConfirm={() => void run(async () => { await apiFetch(`/api/operator/requests/${id}/confirm-fee`, { method: "POST", body: {} }); setConfirmFeeOpen(false); setNotice("Final fee confirmed. Request is awaiting payment."); await load(); })}
+      />
+      <ConfirmDialog
+        open={completeOpen}
+        title="Mark request completed"
+        description="Mark this request as completed? This is only allowed when all recycling items are processed."
+        confirmLabel="Mark completed"
+        busy={busy}
+        onCancel={() => setCompleteOpen(false)}
+        onConfirm={() => void run(async () => { await apiFetch(`/api/operator/requests/${id}/complete`, { method: "POST", body: {} }); setCompleteOpen(false); setNotice("Request marked as completed."); await load(); })}
+      />
     </div>
   );
 }
