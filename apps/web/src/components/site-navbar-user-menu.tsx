@@ -14,12 +14,18 @@ const dashboardByRole: Record<Role, string> = {
   admin: "/admin/dashboard",
 };
 
+const profileByRole: Partial<Record<Role, string>> = {
+  customer: "/dashboard/profile",
+  operator: "/operator/profile",
+};
+
 export function SiteNavbarUserMenu({ name, role }: { name: string; role: Role }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const dashboardHref = dashboardByRole[role];
+  const profileHref = profileByRole[role];
 
   useEffect(() => {
     function onDocMouseDown(e: MouseEvent) {
@@ -68,9 +74,11 @@ export function SiteNavbarUserMenu({ name, role }: { name: string; role: Role })
           <Link role="menuitem" href={dashboardHref} className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50" onClick={() => setOpen(false)}>
             Dashboard
           </Link>
-          <Link role="menuitem" href={dashboardHref} className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50" onClick={() => setOpen(false)}>
-            Profile
-          </Link>
+          {profileHref ? (
+            <Link role="menuitem" href={profileHref} className="block rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50" onClick={() => setOpen(false)}>
+              Profile
+            </Link>
+          ) : null}
           <button
             role="menuitem"
             type="button"
