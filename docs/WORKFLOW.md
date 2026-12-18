@@ -417,7 +417,7 @@ All figures use live DB data. "Own" scoping: Customer `customerId=me`; Operator 
 | Chart / analytics | Pipeline definition |
 |---|---|
 | Monthly Collection Requests | requests grouped by `YYYY-MM(createdAt)` for last 12 months → count; zero-fill months |
-| Monthly Revenue | PAID payments grouped by `YYYY-MM(paidAt ?? updatedAt)` last 12 months → Σ amountMinor; zero-fill |
+| Monthly Revenue | PAID payments with valid paidAt grouped by YYYY-MM(paidAt) (UTC) last 12 months; sum dtAmountMinor; zero-fill. Exclude PAID payments missing paidAt (no updatedAt fallback) |
 | Waste Category Distribution | unwind request items with `actualWeightKg`; group by `categoryId` + snapshot `categoryName`: Σ actualWeightKg, item count. (Total collected waste by category — Challenge 3) |
 | Recycled vs Non-Recycled Waste | Σ processed `recyclableWeightKg` vs Σ processed `nonRecyclableWeightKg` (all items `PROCESSED`) |
 | Collection Request Status Distribution | group all requests by `status` → count |

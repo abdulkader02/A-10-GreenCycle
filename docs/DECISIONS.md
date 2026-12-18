@@ -271,3 +271,12 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 - **Recycling endpoints:** `POST /api/operator/requests/:id/recycling` (partial allowed, PAID+assigned only) and `POST /api/operator/requests/:id/complete` (all items PROCESSED required). Weight sum validation normalizes to 2 decimals and compares integer hundredths (e.g. 1.20+0.03==1.23 passes; 1.20+0.04==1.23 fails). Already-processed items return 409 and are not overwritten.
 - **Notification type:** used existing `RECYCLING_COMPLETED` for recycling record saves (including partial saves) and `REQUEST_COMPLETED` for completion. No dedicated partial-recycling notification type exists in shared constants; kept `RECYCLING_COMPLETED` as closest existing value.
 - **UI location:** operator recycling form is kept on `/operator/requests/[id]` (existing detail page) with recycling record + Mark completed actions; `/operator/recycling` is the list page (PAID/COMPLETED, search/filter/pagination) linking to that form.
+
+
+## 9. Stage 12 Implementation Notes (2026-12-18)
+
+- **Dashboard endpoints (new, role-scoped):** `GET /api/customer/dashboard` (own data), `GET /api/operator/dashboard` (own assigned requests), `GET /api/admin/dashboard` (global). Live MongoDB aggregation pipelines; UTC `YYYY-MM` month buckets; last 12 months zero-filled.
+- **Revenue rule (paidAt-only):** revenue totals/monthly revenue/counts include only payments where `status="PAID"` and `paidAt` is a valid date. PAID payments missing `paidAt` are excluded (no `updatedAt` fallback) and treated as data anomalies for investigation. `docs/WORKFLOW.md §9` updated to match.
+- **No seed scripts / no isSeed markers in this stage:** per approval, no dev seed scripts and no `isSeed`/`seedBatchId` model/auth changes. Dashboards show real zero/empty states when data is absent.
+- **Charts:** `recharts@3.11.3` (exact) added to web after dry-run/approval; peer-compatible with React 19.
+- **Verification status:** aggregation correctness verified by mocked API tests (shape, role scoping, 12-month zero-fill, paidAt-only revenue, empty zeros). Real-data correctness is unverified until real flows run against real data. Pending: real Stripe checkout/webhook/verify E2E (supported-country account), deployed-host smoke/E2E (Vercel+API+Atlas), real-data dashboard check.

@@ -19,6 +19,7 @@ import { createOperatorsRouter } from "./modules/operators/operators.routes.js";
 import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { createPaymentsRouter, createPaymentsWebhookRouter } from "./modules/payments/payments.routes.js";
+import { createDashboardRouter } from "./modules/dashboard/dashboard.routes.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 
 export interface AppAuth {
@@ -80,6 +81,7 @@ export function createApp(options: CreateAppOptions): Express {
   if (options.payments) {
     app.use(createPaymentsRouter(auth, options.payments));
   }
+  app.use(createDashboardRouter(auth));
 
   options.configureRoutes?.(app, auth);
 

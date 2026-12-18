@@ -1,7 +1,8 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { requireRole } from "@/lib/auth-guard";
 import { completeProfileHref } from "@/lib/auth-redirect";
+import { CustomerDashboardClient } from "./dashboard-client";
 
 export default async function CustomerDashboardPage() {
   const session = await requireRole("customer");
@@ -10,10 +11,7 @@ export default async function CustomerDashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-          Customer dashboard
-        </h1>
-        <p className="mt-1 text-sm text-slate-600">Welcome, {session.user.name}.</p>
+        <p className="text-sm text-slate-600">Welcome, {session.user.name}.</p>
       </div>
 
       {!phone ? (
@@ -28,26 +26,15 @@ export default async function CustomerDashboardPage() {
             </p>
             <Link
               href={completeProfileHref("/dashboard")}
-              className="font-medium text-emerald-800 underline underline-offset-4"
+              className="inline-flex font-medium text-amber-950 underline underline-offset-2"
             >
-              Add phone number
+              Go to profile
             </Link>
           </CardContent>
         </Card>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Account ready</CardTitle>
-        </CardHeader>
-        <CardContent className="text-sm text-slate-600">
-          <p>
-            Your customer account is active and signed in with secure authentication. Pickup
-            requests, payments, recycling history, and notifications will appear here as their
-            phases are completed.
-          </p>
-        </CardContent>
-      </Card>
+      <CustomerDashboardClient />
     </div>
   );
 }
