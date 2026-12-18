@@ -286,3 +286,13 @@ When adding an ADR, append `AD-21`, `AD-22`, … in the table and body with Cont
 
 - **Admin request delete UI intentionally not added.** Delete remains backend-guarded (requests with collection/payment records must not be deleted). Spec requires delete UI only for categories, areas, centers, and operators; admin request actions are approve/reject/reassign/cancel. No API change.
 - **Confirm dialogs (UI):** explicit confirm dialogs added for customer cancel/payment-continue (USD+BDT shown, checkout unchanged), operator confirm-fee/mark-completed, and admin approve/reject/reassign/cancel.
+
+## 11. Stage 15 Deployment Notes (2026-12-18, planned/implemented in repo)
+
+- **Vercel Hobby (API serverless):** `apps/api/vercel.json` sets `functions.api/index.ts.maxDuration = 300` (Hobby max/default 300s per Vercel docs). This covers the Gemini app timeout (15,000ms) plus DB/Stripe/network overhead.
+- **Serverless entry:** `apps/api/api/index.ts` exports a Node handler with `config.api.bodyParser = false` and caches the Express app/DB connection across warm invocations. It copies the `server.ts` bootstrap pattern (`createApp`, `connectDb`/`getDbStatus`, `loadApiEnv`/`resolveJwksUrl`, `createStripeClient`).
+- **Stripe webhook raw body:** Vercel body parsing is disabled for the API function; Express mounts `POST /api/payments/webhook` with `express.raw({ type: "application/json" })` before `express.json()` (`apps/api/src/app.ts`, `apps/api/src/modules/payments/payments.routes.ts`). Signature is verified with `STRIPE_WEBHOOK_SECRET` before processing.
+- **Rewrite/path:** planned rewrite `/(.*) -> /api` routes requests to the API function. Path-preservation for Express is unverified until Preview smoke check confirms `GET /api/customer/requests` without token returns 401 (not 404).
+- **Rate limit limitation:** existing in-memory per-IP rate limiting (including AI 10 req/10 min) remains as-is. In serverless deployments this state resets per instance/cold start and is not globally consistent; acceptable for assignment scope.
+- **Cross-service URLs (deployment decision):** `BETTER_AUTH_URL`, `WEB_ORIGIN`, `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_WEB_URL`, and `BETTER_AUTH_JWKS_URL` are set for Production only. Preview smoke is limited to `/api/health` (200), `/api/customer/requests` without token (401), and `/api/payments/webhook` bad signature (400).
+- **Public contact/social deployment values:** `NEXT_PUBLIC_CONTACT_EMAIL=green@cycle.com`, `NEXT_PUBLIC_CONTACT_PHONE=01700000000`, `NEXT_PUBLIC_SOCIAL_FACEBOOK_URL=https://www.facebook.com/`, `NEXT_PUBLIC_SOCIAL_X_URL=https://x.com/`, `NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL=https://www.instagram.com/` (official homepages).
