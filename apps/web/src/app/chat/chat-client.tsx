@@ -1,6 +1,8 @@
 ﻿"use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,10 +16,39 @@ const MAX_MESSAGE_CHARS = 1000;
 const MAX_MESSAGES = 20;
 
 export function ChatClient() {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleBack() {
+    if (typeof window !== "undefined" && window.history.length <= 1) {
+      router.push("/");
+      return;
+    }
+    router.back();
+  }
+
+  async function sendMessages(nextMessages: ChatMessage[]) {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ success: true; data: { reply: string } }>("/api/ai/chat", {
+        method: "POST",
+        body: { messages: nextMessages },
+      });
+      setMessages((prev) => [...prev, { role: "assistant", content: res.data.reply }]);
+    } catch (e) {
+      if (e instanceof ApiClientError && e.code === "AI_TIMEOUT") {
+        setError("The reply is taking longer than expected. Please try again in a moment.");
+      } else {
+        setError(e instanceof ApiClientError ? e.message : "Assistant is unavailable. Please try again.");
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function send() {
     const content = input.trim();
@@ -35,20 +66,14 @@ export function ChatClient() {
 
     setMessages(nextMessages);
     setInput("");
-    setError(null);
-    setLoading(true);
+    await sendMessages(nextMessages);
+  }
 
-    try {
-      const res = await apiFetch<{ success: true; data: { reply: string } }>("/api/ai/chat", {
-        method: "POST",
-        body: { messages: nextMessages },
-      });
-      setMessages((prev) => [...prev, { role: "assistant", content: res.data.reply }]);
-    } catch (e) {
-      setError(e instanceof ApiClientError ? e.message : "Assistant is unavailable. Please try again.");
-    } finally {
-      setLoading(false);
-    }
+  async function retryLast() {
+    if (loading || messages.length === 0) return;
+    const last = messages[messages.length - 1];
+    if (last?.role !== "user") return;
+    await sendMessages(messages);
   }
 
   function clearChat() {
@@ -59,7 +84,12 @@ export function ChatClient() {
   }
 
   return (
-    <Card>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={handleBack}>← Back</Button>
+        <Link href="/" className="inline-flex h-9 items-center rounded-md border border-emerald-200 px-3 text-sm font-medium text-slate-700 hover:bg-emerald-50">Home</Link>
+      </div>
+      <Card>
       <CardHeader>
         <CardTitle className="text-base">Chat</CardTitle>
         <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">
@@ -84,8 +114,11 @@ export function ChatClient() {
         </div>
 
         {error ? (
-          <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">
-            {error}
+          <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 space-y-2" role="alert">
+            <p>{error}</p>
+            {messages.length > 0 && messages[messages.length - 1]?.role === "user" ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => void retryLast()} disabled={loading}>Retry</Button>
+            ) : null}
           </div>
         ) : null}
 
@@ -107,5 +140,6 @@ export function ChatClient() {
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 }
