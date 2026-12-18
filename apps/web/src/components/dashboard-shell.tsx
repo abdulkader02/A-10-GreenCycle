@@ -1,7 +1,7 @@
-import Link from "next/link";
-import { Bell, ClipboardList, LayoutDashboard, Leaf, MapPinned, Menu, PlusCircle, Recycle, Shapes, Shield, Truck, UserCircle2 } from "lucide-react";
+﻿import Link from "next/link";
+import { Leaf, Menu, Shield, Truck } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { NotificationBadge } from "@/components/notification-badge";
+import { DashboardNavLinks, type DashboardNavItem } from "@/components/dashboard-nav";
 
 type DashboardRole = "customer" | "operator" | "admin";
 
@@ -15,7 +15,7 @@ interface DashboardShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling" }>> = {
+const NAV_ITEMS: Record<DashboardRole, DashboardNavItem[]> = {
   customer: [
     { href: "/dashboard", label: "Overview", icon: "dashboard" },
     { href: "/dashboard/request-pickup", label: "Request Pickup", icon: "request" },
@@ -42,18 +42,7 @@ const NAV_ITEMS: Record<DashboardRole, Array<{ href: string; label: string; icon
   ],
 };
 
-function NavIcon({ name }: { name: "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling" }) {
-  if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
-  if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
-  if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
-  if (name === "centers") return <Recycle className="h-4 w-4" aria-hidden="true" />;
-  if (name === "request") return <PlusCircle className="h-4 w-4" aria-hidden="true" />;
-  if (name === "requests") return <ClipboardList className="h-4 w-4" aria-hidden="true" />;
-  if (name === "notifications") return <Bell className="h-4 w-4" aria-hidden="true" />;
-  if (name === "payments") return <span className="inline-flex h-4 w-4 items-center justify-center text-[11px] font-bold" aria-hidden="true">৳</span>;
-  if (name === "recycling") return <Recycle className="h-4 w-4" aria-hidden="true" />;
-  return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
-}
+const OVERVIEW_HREFS = ["/dashboard", "/operator/dashboard", "/admin/dashboard"];
 
 function RoleIcon({ role }: { role: DashboardRole }) {
   if (role === "admin") return <Shield className="h-4 w-4" aria-hidden="true" />;
@@ -108,35 +97,10 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
                 <span className="text-xs text-slate-500 group-open:hidden">Open</span>
                 <span className="hidden text-xs text-slate-500 group-open:inline">Close</span>
               </summary>
-              <div className="space-y-1 border-t border-emerald-100 px-2 py-2">
-                {items.map((item) => (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
-                  >
-                    <NavIcon name={item.icon} />
-                    <span className="flex-1">{item.label}</span>
-                    {item.icon === "notifications" ? <NotificationBadge /> : null}
-                  </Link>
-                ))}
-              </div>
+              <DashboardNavLinks items={items} overviewHrefs={OVERVIEW_HREFS} mobile />
             </details>
 
-            <div className="hidden space-y-1 md:block">
-              <p className="px-3 pb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Workspace</p>
-              {items.map((item) => (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
-                >
-                  <NavIcon name={item.icon} />
-                  <span className="flex-1">{item.label}</span>
-                  {item.icon === "notifications" ? <NotificationBadge /> : null}
-                </Link>
-              ))}
-            </div>
+            <DashboardNavLinks items={items} overviewHrefs={OVERVIEW_HREFS} />
           </nav>
 
           <div className="hidden border-t border-emerald-100 px-5 py-4 md:block">
@@ -156,8 +120,9 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{ROLE_LABEL[role]} dashboard</p>
                 <p className="text-sm text-slate-600">Signed in as {user.name}</p>
               </div>
-              <div className="hidden md:block">
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600">{user.email}</span>
+              <div className="flex items-center gap-3">
+                <Link href="/" className="text-sm font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800">Home</Link>
+                <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 md:inline">{user.email}</span>
               </div>
             </div>
           </header>
