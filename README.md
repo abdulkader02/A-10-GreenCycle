@@ -1,107 +1,140 @@
 # GreenCycle — Smart Waste Collection & Recycling Platform
 
-> **Project Status:** Stage 2 complete — workspace/tooling (P01), database models/indexes (P02), and Better Auth identity core with bootstrap + auth pages (P03 auth core). Remaining P03 work (identity bridge HTTP routes, admin operator CRUD) and later phases are pending. **OD-03 currency resolved: BDT (`bdt`, 100 poisha = 1 BDT)**; Stripe test/live keys require a supported-country account. See [AGENTS.md](AGENTS.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+GreenCycle is a full-stack waste collection and recycling management platform with three role surfaces (**Customer**, **Operator**, **Admin**). It supports pickup requests, operator collection/recycling workflows, Stripe Checkout payments (USD charge with BDT platform pricing), Gemini-powered recycling guidance, and ImgBB-hosted images.
 
-GreenCycle is a full-stack waste collection and recycling management platform with three role surfaces (**Customer**, **Operator**, **Admin**), Better Auth + JWT authentication, Stripe Checkout payments, Google Gemini AI waste assistant, and **ImgBB** image hosting.
+## Stack
 
----
+- **Monorepo:** npm workspaces (`apps/web`, `apps/api`, `packages/shared`)
+- **Web (`apps/web`):** Next.js App Router + TypeScript, Tailwind CSS, shadcn/ui, Better Auth (email/password + Google), role dashboards
+- **API (`apps/api`):** Node.js + Express + TypeScript, MongoDB/Mongoose, JWT verification via Better Auth JWKS, Stripe, Gemini, ImgBB
+- **Shared (`packages/shared`):** Zod schemas, enums/constants, DTO/types
 
-## Architecture Overview
+## Project structure
 
-Monorepo (npm workspaces):
-- `apps/web` — Next.js App Router + TypeScript, Tailwind CSS, shadcn/ui, Better Auth (`/api/auth/*`, `/api/internal/identity/*`)
-- `apps/api` — Node.js + Express.js + TypeScript, Mongoose (MongoDB), domain REST API (`/api/*`), Stripe, ImgBB, Gemini
-- `packages/shared` — Framework-agnostic enums, constants, Zod schemas, and DTO types
+- `apps/web` — Next.js web app (public pages + customer/operator/admin dashboards)
+- `apps/api` — Express REST API (domain/business logic, uploads, payments, AI)
+- `packages/shared` — shared validation/constants/types
+- `docs/` — PRD/SRS/API/DB/architecture/security/decisions/roadmap
+- `.env.example` — environment variable template (names/placeholders only)
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full system design.
+## Setup
 
----
-
-## Image Upload Functionality (ImgBB)
-
-All image uploads (waste category images, customer/operator profile images, pickup waste images, and collection proof images) are hosted via **ImgBB** and handled **exclusively through the Express backend**:
-
-1. **Authenticated Upload Endpoint:** `POST /api/uploads/image` (`multipart/form-data`, single file)
-   - Purpose-mapped by role (`category-image` → Admin, `profile-image` → any authenticated user, `waste-image` → Customer, `collection-proof` → Operator).
-   - Validates file size (default 5 MB, configurable up to 10 MB via `MAX_UPLOAD_BYTES`), client MIME type, and magic bytes (`jpeg`, `png`, `webp` only; SVG/GIF/executables rejected).
-   - Never writes uploaded files to local disk or MongoDB.
-2. **Server-Side ImgBB Upload:**
-   - Express sends the validated image buffer to `POST https://api.imgbb.com/1/upload` using the server-only `IMGBB_API_KEY`.
-   - Returns `{ url, imageId, purpose, format, width, height, bytes }` (ImgBB `delete_url` is never exposed to clients).
-3. **Downstream URL Validation:**
-   - Endpoints accepting image URLs (`imageUrl`, `wasteImageUrl`, `proofImageUrl`, profile `image`) verify that the URL uses the allowed ImgBB CDN prefix (`https://i.ibb.co/`); invalid URLs return `400 INVALID_IMAGE_URL`.
-
----
-
-## Environment Variables & Security
-
-Required environment variables are documented in [`.env.example`](.env.example) and [docs/SECURITY.md](docs/SECURITY.md).
-
-### ImgBB Variable (Server-Side Only)
-
-| Variable | Service | Secret? | Description |
-|---|---|---|---|
-| `IMGBB_API_KEY` | `apps/api` (Express) | **Yes** | ImgBB API key used server-side for `POST https://api.imgbb.com/1/upload` |
-
-**Security rules:**
-- **Never** expose `IMGBB_API_KEY` through `NEXT_PUBLIC_*` variables or client bundles.
-- **Never** hardcode API keys or commit `.env` / `.env.local` files containing real credentials.
-- Handle all ImgBB uploads through the Express backend (`apps/api`), never directly from the browser.
-
----
-
-## Local Setup
-
-1. **Prerequisites:**
+1. **Prerequisites**
    - Node.js `>= 20` and npm
-   - A running MongoDB instance (local or MongoDB Atlas) for `apps/api`
-2. **Copy the environment template** (do not commit your local `.env` files):
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in `MONGODB_URI` and `MONGODB_DB`, plus the Web app auth variables: `BETTER_AUTH_SECRET` (32+ chars), `BETTER_AUTH_URL`, `NEXT_PUBLIC_WEB_URL`, `NEXT_PUBLIC_API_URL`, and the `ADMIN_*` values used only by the bootstrap script. Add `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` to enable Google sign-in (both required together; otherwise the provider is disabled). Additional service keys (Stripe, Gemini, `IMGBB_API_KEY`) are required as their respective phases are enabled. Platform currency is BDT (`STRIPE_CURRENCY=bdt`, required from env with no default; 100 poisha = 1 BDT; OD-03 resolved). Stripe test/live keys require a supported-country Stripe account because Stripe does not support Bangladesh-based merchant accounts (see [docs/DECISIONS.md](docs/DECISIONS.md) §2.2).
-3. **Install dependencies:**
+   - MongoDB (local or Atlas) for API data
+   - Stripe/Gemini/ImgBB/Google credentials only for the features you want to run
+
+2. **Install dependencies**
    ```bash
    npm install
    ```
-4. **Run development servers:**
-   - Both apps together: `npm run dev`
-   - Web only (`http://localhost:3000`): `npm run dev:web`
-   - API only (`http://localhost:4000`): `npm run dev:api`
-5. **Verify health checks:**
-   - Web health: `GET http://localhost:3000/api/health`
-   - API health: `GET http://localhost:4000/api/health`
-6. **Create the first admin (idempotent):**
+
+3. **Create local env file(s)**
    ```bash
-   npm --workspace=@greencycle/web run bootstrap:admin
+   cp .env.example .env
    ```
-   Uses `ADMIN_EMAIL`/`ADMIN_PASSWORD`/`ADMIN_NAME`/`ADMIN_PHONE`; exits without changes if an admin already exists. Never logs the password.
-7. **Verify against MongoDB (optional, uses isolated temporary databases):**
-   ```bash
-   npm --workspace=@greencycle/api run verify:db
-   npm --workspace=@greencycle/web run verify:auth
-   ```
-   `verify:db` checks model indexes and duplicate-key/partial-unique behavior; `verify:auth` checks signup/login/phone/role restrictions, JWT/JWKS, and bootstrap idempotency. Both require a reachable `MONGODB_URI` and drop their temp databases afterwards.
-8. **Quality checks:**
+   Fill in values locally. **Never commit `.env` files or real secrets.**
+
+4. **Run workspaces**
+   - Both (root): `npm run dev`
+   - Web only: `npm run dev:web` (http://localhost:3000)
+   - API only: `npm run dev:api` (http://localhost:4000)
+
+5. **Build / quality checks (root)**
    ```bash
    npm run lint
    npm run typecheck
    npm test
    npm run build
    ```
-9. **Auth routes (current):** `/register`, `/login`, `/complete-profile` (phone collection for Google accounts), with guarded placeholder dashboards at `/dashboard`, `/operator/dashboard`, `/admin/dashboard`. Google OAuth sign-in requires valid Google credentials and manual browser consent verification.
 
----
+## Run each workspace
+
+- **Web (`@greencycle/web`):** `npm run dev --workspace=@greencycle/web` | `build` | `lint` | `typecheck` | `test`
+- **API (`@greencycle/api`):** `npm run dev --workspace=@greencycle/api` | `build` | `lint` | `typecheck` | `test`
+- **Shared (`@greencycle/shared`):** `npm run build --workspace=@greencycle/shared` | `lint` | `typecheck` | `test`
+
+## Required environment variable names (no values)
+
+The list below matches `.env.example` exactly. Set values locally; do not commit secrets. Values shown in `.env.example` are placeholders/examples only.
+
+### Shared / Database
+- `MONGODB_URI`
+- `MONGODB_DB`
+
+### Web App (apps/web - Next.js)
+- `BETTER_AUTH_SECRET`
+- `BETTER_AUTH_URL`
+- `GOOGLE_CLIENT_ID`
+- `GOOGLE_CLIENT_SECRET`
+- `NEXT_PUBLIC_WEB_URL`
+- `NEXT_PUBLIC_API_URL`
+- `NEXT_PUBLIC_CONTACT_EMAIL`
+- `NEXT_PUBLIC_CONTACT_PHONE`
+- `NEXT_PUBLIC_SOCIAL_FACEBOOK_URL`
+- `NEXT_PUBLIC_SOCIAL_X_URL`
+- `NEXT_PUBLIC_SOCIAL_INSTAGRAM_URL`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+- `ADMIN_NAME`
+- `ADMIN_PHONE`
+
+### API Server (apps/api - Express)
+- `PORT`
+- `NODE_ENV`
+- `WEB_ORIGIN`
+- `BETTER_AUTH_URL`
+- `BETTER_AUTH_JWKS_URL`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `STRIPE_CURRENCY`
+- `BDT_TO_USD_RATE`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `IMGBB_API_KEY`
+- `MAX_UPLOAD_BYTES`
+
+## Admin account (bootstrap)
+
+Create the first Admin account locally (idempotent):
+
+```bash
+npm --workspace=@greencycle/web run bootstrap:admin
+```
+
+- Uses `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, and optional `ADMIN_PHONE` from your local env.
+- Set your own strong password in local env before running; do not commit it.
+- The script exits without changes if an admin already exists.
+
+## Demo Operator and Customer accounts (live site)
+
+- **Customer:** register from `/register` on the live site. Set your own password during registration.
+- **Operator:** sign in as Admin, open the Admin dashboard Operators page, and create the operator account. Set the operator's password via the Admin dashboard (or the operator creation flow) and share it securely outside the repo.
+- **Passwords:** no real or example passwords are stored in this README or repo. Use your own passwords and rotate/change them as needed.
+
+## Submission
+
+- **Live web URL:** [ADD LIVE WEB URL]
+- **Live API URL:** [ADD LIVE API URL]
+- **Demo Admin login:** email [ADD ADMIN EMAIL] — password: set your own password (bootstrap/admin-managed).
+- **Demo Operator login:** email [ADD OPERATOR EMAIL] — password: set your own password via the Admin dashboard.
+- **Demo Customer login:** email [ADD CUSTOMER EMAIL] — password: set your own password via registration.
+
+### Notes for evaluators
+
+- Stripe checkout/webhook requires Stripe keys and webhook configuration; test/live Stripe use requires a supported-country Stripe account.
+- Gemini assistant requires `GEMINI_API_KEY`; ImgBB uploads require `IMGBB_API_KEY`.
+- Public contact/social footer values are env-driven and show placeholders when unset.
 
 ## Documentation
 
-- [AGENTS.md](AGENTS.md) — Development rules and phase gates
-- [docs/PRD.md](docs/PRD.md) — Product requirements
-- [docs/SRS.md](docs/SRS.md) — Functional & validation specification
-- [docs/WORKFLOW.md](docs/WORKFLOW.md) — State machines, fees, and metrics
-- [docs/API.md](docs/API.md) — REST API contracts
-- [docs/DATABASE.md](docs/DATABASE.md) — MongoDB schemas & indexes
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture & integrations
-- [docs/SECURITY.md](docs/SECURITY.md) — Security controls & threat matrix
-- [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture & open decisions
-- [docs/ROADMAP.md](docs/ROADMAP.md) — Implementation phases (P01–P16)
+- [AGENTS.md](AGENTS.md) — development rules
+- [docs/PRD.md](docs/PRD.md) — product requirements
+- [docs/SRS.md](docs/SRS.md) — functional/validation spec
+- [docs/WORKFLOW.md](docs/WORKFLOW.md) — state machines/fees/metrics
+- [docs/API.md](docs/API.md) — API contracts
+- [docs/DATABASE.md](docs/DATABASE.md) — schemas/indexes
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — architecture
+- [docs/SECURITY.md](docs/SECURITY.md) — security controls
+- [docs/DECISIONS.md](docs/DECISIONS.md) — decisions/ADRs
+- [docs/ROADMAP.md](docs/ROADMAP.md) — phase roadmap
