@@ -37,6 +37,11 @@ const apiEnvSchema = z.object({
     .number({ invalid_type_error: "BDT_TO_USD_RATE must be a number" })
     .finite("BDT_TO_USD_RATE must be a finite number")
     .gt(0, "BDT_TO_USD_RATE must be greater than 0"),
+  GEMINI_API_KEY: z.preprocess(
+    (v) => (typeof v === "string" && v.trim() === "" ? undefined : v),
+    z.string().trim().min(1).optional(),
+  ),
+  GEMINI_MODEL: z.string().trim().min(1).default("gemini-2.5-flash"),
 });
 
 export type ApiEnv = z.infer<typeof apiEnvSchema>;

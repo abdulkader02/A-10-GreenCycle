@@ -23,6 +23,10 @@ async function bootstrap(): Promise<void> {
       bdtToUsdRate: env.BDT_TO_USD_RATE,
       webOrigin: env.WEB_ORIGIN,
     },
+    ai: {
+      geminiApiKey: env.GEMINI_API_KEY,
+      geminiModel: env.GEMINI_MODEL,
+    },
   });
   const server = app.listen(env.PORT, () => {
     console.log(`[api] Server listening on http://localhost:${env.PORT}`);

@@ -20,6 +20,8 @@ import { createRequestsRouter } from "./modules/requests/requests.routes.js";
 import { createNotificationsRouter } from "./modules/notifications/notifications.routes.js";
 import { createPaymentsRouter, createPaymentsWebhookRouter } from "./modules/payments/payments.routes.js";
 import { createDashboardRouter } from "./modules/dashboard/dashboard.routes.js";
+import { createAiRouter } from "./modules/ai/ai.routes.js";
+import type { AiConfig } from "./modules/ai/ai.service.js";
 import type { PaymentsConfig } from "./modules/payments/payments.service.js";
 
 export interface AppAuth {
@@ -31,6 +33,7 @@ export interface CreateAppOptions {
   webOrigin: string;
   auth: RequireAuthOptions;
   payments?: PaymentsConfig;
+  ai?: AiConfig;
   /**
    * Module route registration seam. Production modules are wired here as their
    * phases land; tests may mount isolated probe routes without shipping them.
@@ -82,6 +85,9 @@ export function createApp(options: CreateAppOptions): Express {
     app.use(createPaymentsRouter(auth, options.payments));
   }
   app.use(createDashboardRouter(auth));
+  if (options.ai) {
+    app.use(createAiRouter(options.ai));
+  }
 
   options.configureRoutes?.(app, auth);
 
