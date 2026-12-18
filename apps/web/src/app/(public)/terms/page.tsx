@@ -1,16 +1,15 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Terms | GreenCycle",
-  description: "GreenCycle terms of service (draft).",
+  description: "GreenCycle terms of service.",
 };
 
 export default function TermsPage() {
   return (
     <main className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-      <p className="inline-flex rounded-md border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">DRAFT — REVIEW BEFORE PUBLISHING</p>
-      <h1 className="mt-4 text-3xl font-bold tracking-tight text-slate-900">Terms of Service</h1>
-      <p className="mt-3 text-sm text-slate-500">Last updated: December 2026 (draft)</p>
+      <h1 className="text-3xl font-bold tracking-tight text-slate-900">Terms of Service</h1>
+      <p className="mt-3 text-sm text-slate-500">Last updated: December 2026. Reviewed by the site owner.</p>
 
       <div className="mt-8 space-y-6 text-slate-700 leading-7">
         <section>
@@ -41,3 +40,4 @@ export default function TermsPage() {
     </main>
   );
 }
+

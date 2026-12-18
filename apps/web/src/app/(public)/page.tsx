@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { ArrowRight, CheckCircle2, Leaf, Recycle, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -88,27 +88,7 @@ export default async function HomePage() {
 
           <div className="relative">
             <div className="overflow-hidden rounded-2xl border border-emerald-100 bg-white p-6 shadow-sm">
-              <svg viewBox="0 0 480 360" role="img" aria-label="Illustration of recycling and pickup" className="h-auto w-full">
-                <defs>
-                  <linearGradient id="g1" x1="0" x2="1" y1="0" y2="1">
-                    <stop offset="0%" stopColor="#dcfce7" />
-                    <stop offset="100%" stopColor="#a7f3d0" />
-                  </linearGradient>
-                </defs>
-                <rect x="0" y="0" width="480" height="360" rx="24" fill="url(#g1)" />
-                <circle cx="360" cy="90" r="52" fill="#86efac" opacity="0.8" />
-                <circle cx="110" cy="270" r="70" fill="#bbf7d0" opacity="0.9" />
-                <path d="M240 95l28 48h-56l28-48z" fill="#15803d" opacity="0.9" />
-                <path d="M170 235l35-60 35 60h-70z" fill="#16a34a" opacity="0.75" />
-                <path d="M275 235l35-60 35 60h-70z" fill="#22c55e" opacity="0.75" />
-                <rect x="150" y="245" width="180" height="58" rx="12" fill="#14532d" opacity="0.9" />
-                <rect x="168" y="258" width="42" height="32" rx="6" fill="#ecfdf5" />
-                <circle cx="190" cy="313" r="18" fill="#052e16" />
-                <circle cx="290" cy="313" r="18" fill="#052e16" />
-                <circle cx="190" cy="313" r="7" fill="#d1fae5" />
-                <circle cx="290" cy="313" r="7" fill="#d1fae5" />
-                <text x="240" y="188" textAnchor="middle" fontSize="20" fill="#166534" fontFamily="Arial, sans-serif">Reduce • Reuse • Recycle</text>
-              </svg>
+              <img src="/hero-waste-truck.png" alt="Green waste collection truck with a recycling symbol and a tablet showing a pickup map." className="h-auto w-full rounded-xl object-cover" />
             </div>
           </div>
         </div>
@@ -146,7 +126,7 @@ export default async function HomePage() {
           )}
         </div>
         <div className="mt-6">
-          <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">See all categories →</Link>
+          <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">See all categories â†’</Link>
         </div>
       </section>
 
@@ -261,3 +241,4 @@ export default async function HomePage() {
     </main>
   );
 }
+
