@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, Recycle, Scale, Truck } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import { getPublicCategories } from "@/lib/public-api";
@@ -29,7 +28,9 @@ export default async function ServicesPage() {
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">Collection and recycling, made clear</h1>
           <p className="mt-3 max-w-2xl text-slate-600">GreenCycle connects customers, operators, and admins in one workflow for waste pickup and recycling tracking.</p>
           <div className="mt-6">
-            <Button type="button" disabled aria-disabled="true" title="Coming soon in Stage 7">Request Pickup (Coming soon)</Button>
+            <Link href="/dashboard/request-pickup" className="inline-flex h-10 items-center justify-center rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2">
+              Request Pickup
+            </Link>
           </div>
         </div>
       </section>
@@ -59,7 +60,7 @@ export default async function ServicesPage() {
               <h2 className="text-2xl font-bold text-slate-900">Categories we handle</h2>
               <p className="mt-2 text-slate-600">Live active categories from the GreenCycle catalog.</p>
             </div>
-            <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">View all categories →</Link>
+            <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">View all categories â†’</Link>
           </div>
           <div className="mt-8">
             {!result.ok ? (
@@ -88,13 +89,14 @@ export default async function ServicesPage() {
           <h2 className="text-2xl font-bold text-slate-900">Recycling education</h2>
           <p className="mt-3 max-w-3xl text-slate-600">Good recycling starts before pickup. Separating materials, keeping recyclables clean and dry, and following category guidance helps operators sort waste accurately and improves recycling outcomes.</p>
           <ul className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-            <li>• Separate waste by category when possible.</li>
-            <li>• Keep paper and cardboard dry.</li>
-            <li>• Rinse containers when safe to do so.</li>
-            <li>• Check accepted examples before requesting pickup.</li>
+            <li>â€¢ Separate waste by category when possible.</li>
+            <li>â€¢ Keep paper and cardboard dry.</li>
+            <li>â€¢ Rinse containers when safe to do so.</li>
+            <li>â€¢ Check accepted examples before requesting pickup.</li>
           </ul>
         </div>
       </section>
     </main>
   );
 }
+

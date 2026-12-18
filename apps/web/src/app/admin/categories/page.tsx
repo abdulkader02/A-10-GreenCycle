@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
-﻿"use client";
+"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +90,26 @@ export default function AdminCategoriesPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [offerDeactivate, setOfferDeactivate] = useState(false);
+
+  const modalPreviousFocus = useRef<HTMLElement | null>(null);
+  const modalFirstFieldRef = useRef<HTMLInputElement | null>(null);
+  const formBusy = saving || uploading;
+
+  useEffect(() => {
+    if (!formOpen) return;
+    modalPreviousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTimeout(() => modalFirstFieldRef.current?.focus(), 0);
+    return () => { modalPreviousFocus.current?.focus(); };
+  }, [formOpen]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !formBusy) { setFormOpen(false); setEditing(null); setFormErrors({}); }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formOpen, formBusy]);
 
   const query = useMemo(() => {
     const p = new URLSearchParams({ page: String(page), limit: "10", sortBy: "createdAt", sortOrder: "desc" });
@@ -293,53 +313,55 @@ export default function AdminCategoriesPage() {
       </Card>
 
       {formOpen ? (
-        <Card>
-          <CardHeader><CardTitle className="text-base">{mode === "create" ? "Add category" : "Edit category"}</CardTitle></CardHeader>
-          <CardContent>
-            <form className="space-y-4" onSubmit={submitForm}>
-              {formErrors.form ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formErrors.form}</div> : null}
-              <div className="grid gap-4 md:grid-cols-2">
-                <div className="space-y-1">
-                  <Label htmlFor="cat-name">Name *</Label>
-                  <Input id="cat-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} maxLength={80} required />
-                  {formErrors.name ? <p className="text-xs text-red-600">{formErrors.name}</p> : null}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={mode === "create" ? "Add category" : "Edit category"}>
+          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto border-slate-200">
+            <CardHeader><CardTitle className="text-base">{mode === "create" ? "Add category" : "Edit category"}</CardTitle></CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={submitForm}>
+                {formErrors.form ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formErrors.form}</div> : null}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1">
+                    <Label htmlFor="cat-name">Name *</Label>
+                    <Input ref={modalFirstFieldRef} id="cat-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} maxLength={80} required />
+                    {formErrors.name ? <p className="text-xs text-red-600">{formErrors.name}</p> : null}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="cat-price">Price per kg (BDT) *</Label>
+                    <Input id="cat-price" value={form.priceBdt} onChange={(e) => setForm((p) => ({ ...p, priceBdt: e.target.value }))} placeholder="e.g. 15.00" inputMode="decimal" required />
+                    <p className="text-xs text-slate-500">Stored as integer poisha (x100).</p>
+                    {formErrors.priceBdt ? <p className="text-xs text-red-600">{formErrors.priceBdt}</p> : null}
+                  </div>
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor="cat-price">Price per kg (BDT) *</Label>
-                  <Input id="cat-price" value={form.priceBdt} onChange={(e) => setForm((p) => ({ ...p, priceBdt: e.target.value }))} placeholder="e.g. 15.00" inputMode="decimal" required />
-                  <p className="text-xs text-slate-500">Stored as integer poisha (x100).</p>
-                  {formErrors.priceBdt ? <p className="text-xs text-red-600">{formErrors.priceBdt}</p> : null}
+                  <Label htmlFor="cat-desc">Description *</Label>
+                  <textarea id="cat-desc" className="min-h-24 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} maxLength={1000} required />
+                  {formErrors.description ? <p className="text-xs text-red-600">{formErrors.description}</p> : null}
                 </div>
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="cat-desc">Description *</Label>
-                <textarea id="cat-desc" className="min-h-24 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} maxLength={1000} required />
-                {formErrors.description ? <p className="text-xs text-red-600">{formErrors.description}</p> : null}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="cat-examples">Accepted examples (comma separated) *</Label>
-                <Input id="cat-examples" value={form.acceptedExamples} onChange={(e) => setForm((p) => ({ ...p, acceptedExamples: e.target.value }))} placeholder="Bottles, containers, bags" required />
-                {formErrors.acceptedExamples ? <p className="text-xs text-red-600">{formErrors.acceptedExamples}</p> : null}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="cat-image">Category image {mode === "create" ? "*" : "(optional to replace)"}</Label>
-                <Input id="cat-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void handleUpload(e.target.files?.[0] ?? null)} disabled={uploading} />
-                <p className="text-xs text-slate-500">JPG/PNG/WEBP, max 5MB. Uploaded to ImgBB via server.</p>
-                {uploading ? <p className="text-xs text-emerald-700">Uploading image...</p> : null}
-                {form.imageUrl ? <div className="flex items-center gap-3"><img src={form.imageUrl} alt="Category preview" className="h-16 w-16 rounded border border-slate-200 object-cover" /><span className="break-all text-xs text-slate-500">{form.imageUrl}</span></div> : null}
-                {formErrors.imageUrl ? <p className="text-xs text-red-600">{formErrors.imageUrl}</p> : null}
-              </div>
-              <label className="flex items-center gap-2 text-sm text-slate-700">
-                <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))} />
-                Active (visible to public)
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={saving || uploading}>{saving ? "Saving..." : mode === "create" ? "Create category" : "Save changes"}</Button>
-                <Button type="button" variant="outline" onClick={() => { setFormOpen(false); setEditing(null); setFormErrors({}); }}>Cancel</Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+                <div className="space-y-1">
+                  <Label htmlFor="cat-examples">Accepted examples (comma separated) *</Label>
+                  <Input id="cat-examples" value={form.acceptedExamples} onChange={(e) => setForm((p) => ({ ...p, acceptedExamples: e.target.value }))} placeholder="Bottles, containers, bags" required />
+                  {formErrors.acceptedExamples ? <p className="text-xs text-red-600">{formErrors.acceptedExamples}</p> : null}
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="cat-image">Category image {mode === "create" ? "*" : "(optional to replace)"}</Label>
+                  <Input id="cat-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => void handleUpload(e.target.files?.[0] ?? null)} disabled={uploading} />
+                  <p className="text-xs text-slate-500">JPG/PNG/WEBP, max 5MB. Uploaded to ImgBB via server.</p>
+                  {uploading ? <p className="text-xs text-emerald-700">Uploading image...</p> : null}
+                  {form.imageUrl ? <div className="flex items-center gap-3"><img src={form.imageUrl} alt="Category preview" className="h-16 w-16 rounded border border-slate-200 object-cover" /><span className="break-all text-xs text-slate-500">{form.imageUrl}</span></div> : null}
+                  {formErrors.imageUrl ? <p className="text-xs text-red-600">{formErrors.imageUrl}</p> : null}
+                </div>
+                <label className="flex items-center gap-2 text-sm text-slate-700">
+                  <input type="checkbox" checked={form.isActive} onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))} />
+                  Active (visible to public)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" disabled={saving || uploading}>{saving ? "Saving..." : mode === "create" ? "Create category" : "Save changes"}</Button>
+                  <Button type="button" variant="outline" disabled={formBusy} onClick={() => { setFormOpen(false); setEditing(null); setFormErrors({}); }}>Cancel</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
 
       {confirmDelete ? (
@@ -362,4 +384,6 @@ export default function AdminCategoriesPage() {
     </div>
   );
 }
+
+
 

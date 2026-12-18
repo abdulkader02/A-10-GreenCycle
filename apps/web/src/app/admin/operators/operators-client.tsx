@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { OperatorRow } from "./page";
@@ -41,6 +42,29 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
   const [editState, setEditState] = useState<ActionResult>({ ok: false, message: "" });
   const [savingEdit, startEdit] = useTransition();
   const [actionBusy, setActionBusy] = useState<string | null>(null);
+  const [confirmAction, setConfirmAction] = useState<{ kind: "activate" | "deactivate" | "delete"; op: OperatorRow } | null>(null);
+
+  const createPrevFocus = useRef<HTMLElement | null>(null);
+  const createFirstFieldRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!showCreate) return;
+    createPrevFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTimeout(() => createFirstFieldRef.current?.focus(), 0);
+    function onKeyDown(e: KeyboardEvent) { if (e.key === "Escape" && !creating) setShowCreate(false); }
+    window.addEventListener("keydown", onKeyDown);
+    return () => { window.removeEventListener("keydown", onKeyDown); createPrevFocus.current?.focus(); };
+  }, [showCreate, creating]);
+
+  const detailPrevFocus = useRef<HTMLElement | null>(null);
+  const detailFirstFieldRef = useRef<HTMLInputElement | null>(null);
+  useEffect(() => {
+    if (!selected) return;
+    detailPrevFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTimeout(() => detailFirstFieldRef.current?.focus(), 0);
+    function onKeyDown(e: KeyboardEvent) { if (e.key === "Escape" && !savingEdit && !confirmAction) setSelected(null); }
+    window.addEventListener("keydown", onKeyDown);
+    return () => { window.removeEventListener("keydown", onKeyDown); detailPrevFocus.current?.focus(); };
+  }, [selected, savingEdit, confirmAction]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -89,14 +113,18 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
     });
   }
 
-  async function doAction(kind: "activate" | "deactivate" | "delete", op: OperatorRow) {
-    const label = kind === "delete" ? "Delete this operator? This cannot be undone." : kind === "deactivate" ? "Deactivate this operator? They will be signed out and blocked." : "Reactivate this operator?";
-    if (!window.confirm(label)) return;
+  function requestAction(kind: "activate" | "deactivate" | "delete", op: OperatorRow) {
+    setConfirmAction({ kind, op });
+  }
+
+  async function doAction() {
+    if (!confirmAction) return;
+    const { kind, op } = confirmAction;
     setActionBusy(kind); setError(null); setNotice(null);
     try {
       const res = kind === "activate" ? await activateOperatorAction(op.id) : kind === "deactivate" ? await deactivateOperatorAction(op.id) : await deleteOperatorAction(op.id);
-      if (res.ok) { setNotice(res.message); setSelected(null); router.refresh(); }
-      else setError(res.message);
+      if (res.ok) { setNotice(res.message); setSelected(null); setConfirmAction(null); router.refresh(); }
+      else { setError(res.message); setConfirmAction(null); }
     } finally {
       setActionBusy(null);
     }
@@ -124,18 +152,27 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
           </div>
 
           {showCreate ? (
-            <form action={onCreate} className="space-y-3 rounded-lg border border-emerald-100 bg-emerald-50/30 p-4">
-              <h3 className="font-medium text-slate-900">Create operator</h3>
-              {createState.message && !createState.ok ? <p className="text-sm text-red-600">{createState.message}</p> : null}
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="space-y-1"><Label htmlFor="c-name">Name</Label><Input id="c-name" name="name" required minLength={2} maxLength={100} /></div>
-                <div className="space-y-1"><Label htmlFor="c-email">Email</Label><Input id="c-email" name="email" type="email" required /></div>
-                <div className="space-y-1"><Label htmlFor="c-phone">Phone</Label><Input id="c-phone" name="phone" required placeholder="+8801XXXXXXXXX" /></div>
-                <div className="space-y-1"><Label htmlFor="c-pass">Temporary password</Label><Input id="c-pass" name="password" type="text" required minLength={8} maxLength={128} /></div>
-              </div>
-              <p className="text-xs text-slate-500">The temporary password will be shown once after creation. It is not stored in plain text.</p>
-              <Button type="submit" disabled={creating}>{creating ? "Creating..." : "Create operator"}</Button>
-            </form>
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label="Create operator">
+              <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto border-slate-200">
+                <CardHeader><CardTitle className="text-base">Create operator</CardTitle></CardHeader>
+                <CardContent>
+                  <form action={onCreate} className="space-y-3">
+                    {createState.message && !createState.ok ? <p className="text-sm text-red-600">{createState.message}</p> : null}
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1"><Label htmlFor="c-name">Name</Label><Input ref={createFirstFieldRef} id="c-name" name="name" required minLength={2} maxLength={100} /></div>
+                      <div className="space-y-1"><Label htmlFor="c-email">Email</Label><Input id="c-email" name="email" type="email" required /></div>
+                      <div className="space-y-1"><Label htmlFor="c-phone">Phone</Label><Input id="c-phone" name="phone" required placeholder="+8801XXXXXXXXX" /></div>
+                      <div className="space-y-1"><Label htmlFor="c-pass">Temporary password</Label><Input id="c-pass" name="password" type="text" required minLength={8} maxLength={128} /></div>
+                    </div>
+                    <p className="text-xs text-slate-500">The temporary password will be shown once after creation. It is not stored in plain text.</p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="submit" disabled={creating}>{creating ? "Creating..." : "Create operator"}</Button>
+                      <Button type="button" variant="outline" disabled={creating} onClick={() => setShowCreate(false)}>Cancel</Button>
+                    </div>
+                  </form>
+                </CardContent>
+              </Card>
+            </div>
           ) : null}
 
           {tempPassword ? (
@@ -167,9 +204,13 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
       </Card>
 
       {selected ? (
-        <Card>
-          <CardHeader><CardTitle className="text-base">Operator details: {selected.name}</CardTitle></CardHeader>
-          <CardContent className="space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={`Operator details: ${selected.name}`}> 
+          <Card className="w-full max-w-4xl max-h-[90vh] overflow-y-auto border-slate-200">
+            <CardHeader className="flex flex-row items-start justify-between gap-3">
+              <CardTitle className="text-base">Operator details: {selected.name}</CardTitle>
+              <Button variant="outline" size="sm" disabled={savingEdit} onClick={() => setSelected(null)}>Close</Button>
+            </CardHeader>
+            <CardContent className="space-y-5">
             {detailBusy ? <div className="h-20 animate-pulse rounded-md bg-slate-100" /> : null}
             <div className="grid gap-4 md:grid-cols-3">
               <div className="rounded-md border border-slate-200 p-3 text-sm"><p className="text-slate-500">Assigned total</p><p className="text-lg font-semibold text-slate-900">{selected.stats.assignedTotal}</p></div>
@@ -182,21 +223,21 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
               {editState.message ? <p className={`text-sm ${editState.ok ? "text-emerald-700" : "text-red-600"}`}>{editState.message}</p> : null}
               <input type="hidden" name="userId" value={selected.id} />
               <div className="grid gap-3 md:grid-cols-3">
-                <div className="space-y-1"><Label htmlFor="e-name">Name</Label><Input id="e-name" name="name" defaultValue={selected.name} required minLength={2} maxLength={100} /></div>
+                <div className="space-y-1"><Label htmlFor="e-name">Name</Label><Input ref={detailFirstFieldRef} id="e-name" name="name" defaultValue={selected.name} required minLength={2} maxLength={100} /></div>
                 <div className="space-y-1"><Label htmlFor="e-phone">Phone</Label><Input id="e-phone" name="phone" defaultValue={selected.phone ?? ""} /></div>
                 <div className="space-y-1"><Label htmlFor="e-image">Image URL (optional)</Label><Input id="e-image" name="image" defaultValue={selected.image ?? ""} placeholder="https://i.ibb.co/..." /></div>
               </div>
               <p className="text-xs text-slate-500">Email/role/password cannot be changed here.</p>
-              <Button type="submit" disabled={savingEdit}>{savingEdit ? "Saving..." : "Save changes"}</Button>
+              <div className="flex flex-wrap gap-2"><Button type="submit" disabled={savingEdit}>{savingEdit ? "Saving..." : "Save changes"}</Button><Button type="button" variant="outline" disabled={savingEdit} onClick={() => setSelected(null)}>Cancel</Button></div>
             </form>
 
             <div className="flex flex-wrap gap-2">
               {selected.banned ? (
-                <Button variant="outline" disabled={actionBusy !== null} onClick={() => void doAction("activate", selected)}>{actionBusy === "activate" ? "Working..." : "Reactivate"}</Button>
+                <Button variant="outline" disabled={actionBusy !== null} onClick={() => requestAction("activate", selected)}>{actionBusy === "activate" ? "Working..." : "Reactivate"}</Button>
               ) : (
-                <Button variant="outline" disabled={actionBusy !== null} onClick={() => void doAction("deactivate", selected)}>{actionBusy === "deactivate" ? "Working..." : "Deactivate"}</Button>
+                <Button variant="outline" disabled={actionBusy !== null} onClick={() => requestAction("deactivate", selected)}>{actionBusy === "deactivate" ? "Working..." : "Deactivate"}</Button>
               )}
-              <Button variant="ghost" className="text-red-700 hover:bg-red-50 hover:text-red-800" disabled={actionBusy !== null || (usage?.used === true)} onClick={() => void doAction("delete", selected)}>
+              <Button variant="ghost" className="text-red-700 hover:bg-red-50 hover:text-red-800" disabled={actionBusy !== null || (usage?.used === true)} onClick={() => requestAction("delete", selected)}>
                 {actionBusy === "delete" ? "Deleting..." : "Delete"}
               </Button>
               {usage?.used ? <p className="self-center text-xs text-amber-700">Delete blocked: operator has assigned requests/payment records. Deactivate instead.</p> : null}
@@ -213,8 +254,25 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
               )}
             </div>
           </CardContent>
-        </Card>
+          </Card>
+        </div>
       ) : null}
+
+      <ConfirmDialog
+        open={!!confirmAction}
+        title={confirmAction?.kind === "delete" ? "Delete operator" : confirmAction?.kind === "deactivate" ? "Deactivate operator" : "Reactivate operator"}
+        description={confirmAction?.kind === "delete" ? "Delete this operator? This cannot be undone." : confirmAction?.kind === "deactivate" ? "Deactivate this operator? They will be signed out and blocked." : "Reactivate this operator?"}
+        confirmLabel={confirmAction?.kind === "delete" ? "Delete" : confirmAction?.kind === "deactivate" ? "Deactivate" : "Reactivate"}
+        confirmVariant={confirmAction?.kind === "activate" ? "default" : "destructive"}
+        busy={actionBusy !== null}
+        onConfirm={() => void doAction()}
+        onCancel={() => { if (actionBusy === null) setConfirmAction(null); }}
+      />
     </div>
   );
 }
+
+
+
+
+

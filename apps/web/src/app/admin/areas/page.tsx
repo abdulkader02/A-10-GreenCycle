@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,26 @@ export default function AdminAreasPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [offerDeactivate, setOfferDeactivate] = useState(false);
+
+  const modalPreviousFocus = useRef<HTMLElement | null>(null);
+  const modalFirstFieldRef = useRef<HTMLInputElement | null>(null);
+  const formBusy = saving;
+
+  useEffect(() => {
+    if (!formOpen) return;
+    modalPreviousFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setTimeout(() => modalFirstFieldRef.current?.focus(), 0);
+    return () => { modalPreviousFocus.current?.focus(); };
+  }, [formOpen]);
+
+  useEffect(() => {
+    if (!formOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape" && !formBusy) { setFormOpen(false); setEditing(null); setFormErrors({}); }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formOpen, formBusy]);
 
   const query = useMemo(() => {
     const p = new URLSearchParams({ page: String(page), limit: "10", sortBy: "createdAt", sortOrder: "desc" });
@@ -141,18 +161,23 @@ export default function AdminAreasPage() {
       </Card>
 
       {formOpen ? (
-        <Card><CardHeader><CardTitle className="text-base">{mode === "create" ? "Add service area" : "Edit service area"}</CardTitle></CardHeader><CardContent>
-          <form className="space-y-4" onSubmit={submitForm}>
-            {formErrors.form ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formErrors.form}</div> : null}
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-1"><Label htmlFor="area-name">Name *</Label><Input id="area-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} maxLength={80} required />{formErrors.name ? <p className="text-xs text-red-600">{formErrors.name}</p> : null}</div>
-              <div className="space-y-1"><Label htmlFor="area-city">City *</Label><Input id="area-city" value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} maxLength={80} required />{formErrors.city ? <p className="text-xs text-red-600">{formErrors.city}</p> : null}</div>
-            </div>
-            <div className="space-y-1"><Label htmlFor="area-desc">Description</Label><textarea id="area-desc" className="min-h-24 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} maxLength={500} />{formErrors.description ? <p className="text-xs text-red-600">{formErrors.description}</p> : null}</div>
-            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))} />Active (visible for pickup selection)</label>
-            <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving..." : mode === "create" ? "Create area" : "Save changes"}</Button><Button type="button" variant="outline" onClick={() => { setFormOpen(false); setEditing(null); setFormErrors({}); }}>Cancel</Button></div>
-          </form>
-        </CardContent></Card>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4" role="dialog" aria-modal="true" aria-label={mode === "create" ? "Add service area" : "Edit service area"}>
+          <Card className="w-full max-w-2xl max-h-[90vh] overflow-y-auto border-slate-200">
+            <CardHeader><CardTitle className="text-base">{mode === "create" ? "Add service area" : "Edit service area"}</CardTitle></CardHeader>
+            <CardContent>
+              <form className="space-y-4" onSubmit={submitForm}>
+                {formErrors.form ? <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{formErrors.form}</div> : null}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="space-y-1"><Label htmlFor="area-name">Name *</Label><Input ref={modalFirstFieldRef} id="area-name" value={form.name} onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))} maxLength={80} required />{formErrors.name ? <p className="text-xs text-red-600">{formErrors.name}</p> : null}</div>
+                  <div className="space-y-1"><Label htmlFor="area-city">City *</Label><Input id="area-city" value={form.city} onChange={(e) => setForm((p) => ({ ...p, city: e.target.value }))} maxLength={80} required />{formErrors.city ? <p className="text-xs text-red-600">{formErrors.city}</p> : null}</div>
+                </div>
+                <div className="space-y-1"><Label htmlFor="area-desc">Description</Label><textarea id="area-desc" className="min-h-24 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600" value={form.description} onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))} maxLength={500} />{formErrors.description ? <p className="text-xs text-red-600">{formErrors.description}</p> : null}</div>
+                <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.isActive} onChange={(e) => setForm((p) => ({ ...p, isActive: e.target.checked }))} />Active (visible for pickup selection)</label>
+                <div className="flex flex-wrap gap-2"><Button type="submit" disabled={saving}>{saving ? "Saving..." : mode === "create" ? "Create area" : "Save changes"}</Button><Button type="button" variant="outline" disabled={formBusy} onClick={() => { setFormOpen(false); setEditing(null); setFormErrors({}); }}>Cancel</Button></div>
+              </form>
+            </CardContent>
+          </Card>
+        </div>
       ) : null}
 
       {confirmDelete ? (
@@ -166,4 +191,6 @@ export default function AdminAreasPage() {
     </div>
   );
 }
+
+
 
