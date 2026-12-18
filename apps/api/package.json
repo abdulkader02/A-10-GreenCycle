@@ -6,9 +6,9 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src tests",
+    "lint": "eslint src tests api",
     "test": "vitest run",
     "verify:db": "tsx scripts/verify-db.ts"
   },
