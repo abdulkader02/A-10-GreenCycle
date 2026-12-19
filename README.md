@@ -17,6 +17,20 @@ GreenCycle is a full-stack waste collection and recycling management platform wi
 - `docs/` — PRD/SRS/API/DB/architecture/security/decisions/roadmap
 - `.env.example` — environment variable template (names/placeholders only)
 
+## Live deployment
+
+- **Frontend:** https://greencycle-client.vercel.app
+- **Backend API:** https://green-cycle-server.vercel.app
+- **GitHub repo:** https://github.com/abdulkader02/A-10-GreenCycle
+
+## Demo accounts
+
+- **Customer:** customer@1.com
+- **Operator:** ope@rator.com
+- **Admin:** admin@admin.com
+
+Passwords are provided separately for evaluation and are not stored in this repository.
+
 ## Setup
 
 1. **Prerequisites**
@@ -114,11 +128,11 @@ npm --workspace=@greencycle/web run bootstrap:admin
 
 ## Submission
 
-- **Live web URL:** [ADD LIVE WEB URL]
-- **Live API URL:** [ADD LIVE API URL]
-- **Demo Admin login:** email [ADD ADMIN EMAIL] — password: set your own password (bootstrap/admin-managed).
-- **Demo Operator login:** email [ADD OPERATOR EMAIL] — password: set your own password via the Admin dashboard.
-- **Demo Customer login:** email [ADD CUSTOMER EMAIL] — password: set your own password via registration.
+- **Live web URL:** https://greencycle-client.vercel.app
+- **Live API URL:** https://green-cycle-server.vercel.app
+- **Demo Admin login:** email admin@admin.com - password: provided separately for evaluation (not stored in this repository).
+- **Demo Operator login:** email ope@rator.com - password: provided separately for evaluation (not stored in this repository).
+- **Demo Customer login:** email customer@1.com - password: provided separately for evaluation (not stored in this repository).
 
 ### Notes for evaluators
 
