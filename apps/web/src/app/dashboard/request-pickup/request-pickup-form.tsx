@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Category = { id: string; name: string; pricePerKgMinor: number };
+type Category = { id: string; name: string; description?: string; imageUrl?: string; pricePerKgMinor: number };
 type Area = { id: string; name: string; city: string };
 type ListResponse<T> = { success: true; data: T[]; meta?: unknown };
 type UploadResponse = { success: true; data: { url: string; deleteUrl?: string } };
@@ -28,24 +28,39 @@ function todayLocalIsoDate() {
   return `${y}-${m}-${day}`;
 }
 
-function round2(n: number) { return Math.round(n * 100) / 100; }
+function countDecimals(value: string) {
+  const trimmed = value.trim();
+  const dot = trimmed.indexOf(".");
+  if (dot < 0) return 0;
+  return trimmed.length - dot - 1;
+}
+
+const MAX_DECIMALS = 3;
+
+const STEPS = [
+  { n: 1 as const, label: "Materials" },
+  { n: 2 as const, label: "Pickup details" },
+  { n: 3 as const, label: "Review" },
+];
 
 export function RequestPickupForm() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [areas, setAreas] = useState<Area[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [areas, setAreas] = useState<Area[]>([]);
 
-  const [items, setItems] = useState<ItemForm[]>([{ categoryId: "", estimatedWeightKg: "", description: "", wasteImageUrl: "", uploading: false }]);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [items, setItems] = useState<ItemForm[]>([]);
+
   const [areaId, setAreaId] = useState("");
   const [address, setAddress] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
   const [preferredTimeSlot, setPreferredTimeSlot] = useState<TimeSlot | "">("");
   const [instructions, setInstructions] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -68,105 +83,129 @@ export function RequestPickupForm() {
     return () => { mounted = false; };
   }, []);
 
-  const selectedCategories = useMemo(() => {
-    const map = new Map<string, Category>();
-    for (const c of categories) map.set(c.id, c);
-    return map;
-  }, [categories]);
+  const selectedIds = useMemo(() => new Set(items.map((it) => it.categoryId)), [items]);
+
+  function isValidWeight(value: string) {
+    const w = Number(value);
+    return Number.isFinite(w) && w > 0 && countDecimals(value) <= MAX_DECIMALS;
+  }
+
+  const weighedCount = useMemo(() => items.filter((it) => isValidWeight(it.estimatedWeightKg)).length, [items]);
 
   const preliminary = useMemo(() => {
-    let weight = 0;
     let feeMinor = 0;
+    let weightKg = 0;
     const lines = items.map((it) => {
-      const cat = selectedCategories.get(it.categoryId);
+      const cat = categories.find((c) => c.id === it.categoryId);
       const w = Number(it.estimatedWeightKg);
-      const validW = Number.isFinite(w) && w > 0 ? round2(w) : 0;
-      const perKg = cat?.pricePerKgMinor ?? 0;
-      const est = Math.round(validW * perKg);
-      weight += validW;
-      feeMinor += est;
-      return { name: cat?.name ?? "Category", weightKg: validW, perKgMinor: perKg, estMinor: est };
+      const valid = Number.isFinite(w) && w > 0;
+      const lineFee = valid && cat ? Math.round(w * cat.pricePerKgMinor) : 0;
+      if (valid) weightKg += w;
+      feeMinor += lineFee;
+      return { name: cat?.name ?? "Item", weightKg: valid ? w : 0, perKgMinor: cat?.pricePerKgMinor ?? 0, estMinor: lineFee };
     });
-    return { weightKg: round2(weight), feeMinor, lines };
-  }, [items, selectedCategories]);
+    return { lines, feeMinor, weightKg: Math.round(weightKg * 100) / 100 };
+  }, [items, categories]);
 
-  function updateItem(index: number, patch: Partial<ItemForm>) {
-    setItems((prev) => prev.map((it, i) => (i === index ? { ...it, ...patch } : it)));
-  }
-  function addItem() {
-    if (items.length >= 10) return;
-    setItems((prev) => [...prev, { categoryId: "", estimatedWeightKg: "", description: "", wasteImageUrl: "", uploading: false }]);
-  }
-  function removeItem(index: number) {
-    setItems((prev) => prev.length === 1 ? prev : prev.filter((_, i) => i !== index));
+  function toggleCategory(categoryId: string) {
+    setItems((prev) => {
+      if (prev.some((it) => it.categoryId === categoryId)) {
+        return prev.filter((it) => it.categoryId !== categoryId);
+      }
+      return [...prev, { categoryId, estimatedWeightKg: "", description: "", wasteImageUrl: "", uploading: false }];
+    });
   }
 
-  async function uploadItemImage(index: number, file: File | null) {
+  function updateItem(categoryId: string, patch: Partial<ItemForm>) {
+    setItems((prev) => prev.map((it) => (it.categoryId === categoryId ? { ...it, ...patch } : it)));
+  }
+
+  async function uploadItemImage(categoryId: string, file: File | null) {
     if (!file) return;
-    updateItem(index, { error: undefined });
-    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) { updateItem(index, { error: "Only JPG, PNG, or WEBP images are allowed." }); return; }
-    if (file.size > 5 * 1024 * 1024) { updateItem(index, { error: "Image must be 5MB or smaller." }); return; }
-    updateItem(index, { uploading: true });
+    updateItem(categoryId, { uploading: true, error: undefined });
     try {
-      const fd = new FormData();
-      fd.append("purpose", WASTE_IMAGE_PURPOSE); // exact UPLOAD_PURPOSES value
-      fd.append("file", file);
-      const res = await apiFetch<UploadResponse>("/api/uploads/image", { method: "POST", body: fd });
-      updateItem(index, { wasteImageUrl: res.data.url, uploading: false });
+      const form = new FormData();
+      form.append("file", file);
+      form.append("purpose", WASTE_IMAGE_PURPOSE);
+      const res = await apiFetch<UploadResponse>("/api/uploads/image", { method: "POST", body: form });
+      updateItem(categoryId, { wasteImageUrl: res.data.url, uploading: false });
     } catch (e) {
-      updateItem(index, { uploading: false, error: e instanceof ApiClientError ? e.message : "Image upload failed." });
+      updateItem(categoryId, { uploading: false, error: e instanceof ApiClientError ? e.message : "Image upload failed." });
     }
   }
 
   function validateStep1(): string | null {
-    if (items.length < 1) return "Add at least one waste item.";
-    const seen = new Set<string>();
+    if (items.length === 0) return "Add at least one item";
     for (let i = 0; i < items.length; i++) {
       const it = items[i];
-      if (!it) return "Invalid item.";
-      if (!it.categoryId) return `Item ${i + 1}: select a category.`;
-      if (seen.has(it.categoryId)) return "Each category can be used only once per request.";
-      seen.add(it.categoryId);
+      if (!it) return `Item ${i + 1}: select a category`;
+      if (!it.categoryId) return `Item ${i + 1}: select a category`;
       const w = Number(it.estimatedWeightKg);
-      if (!Number.isFinite(w) || w <= 0 || w > 500) return `Item ${i + 1}: enter a valid weight (kg).`;
-      if (Math.round(w * 1000) !== w * 1000) return `Item ${i + 1}: weight can have at most 3 decimal places.`;
-      if (it.description.length > 500) return `Item ${i + 1}: description is too long.`;
+      if (!Number.isFinite(w) || w <= 0) return `Item ${i + 1}: enter a valid weight (kg)`;
+      if (countDecimals(it.estimatedWeightKg) > MAX_DECIMALS) return `Item ${i + 1}: weight can have at most 3 decimals`;
     }
     return null;
   }
+
   function validateStep2(): string | null {
-    if (!areaId) return "Select a service area.";
-    if (address.trim().length < 10 || address.trim().length > 300) return "Address must be 10-300 characters.";
-    if (!preferredDate) return "Select a preferred pickup date.";
-    if (preferredDate < todayLocalIsoDate()) return "Preferred date cannot be in the past.";
-    if (!preferredTimeSlot) return "Select a preferred time slot.";
-    if (instructions.length > 500) return "Instructions must be 500 characters or less.";
+    if (!areaId) return "Select a service area";
+    if (!address.trim()) return "Address is required";
+    if (!preferredDate) return "Preferred date is required";
+    if (preferredDate < todayLocalIsoDate()) return "Preferred date cannot be in the past";
+    if (!TIME_SLOTS.includes(preferredTimeSlot as TimeSlot)) return "Select a valid time slot";
     return null;
   }
 
-  async function submit() {
+  const canContinueStep1 = items.length > 0 && !items.some((it) => it.uploading) && items.every((it) => isValidWeight(it.estimatedWeightKg));
+
+  function goNextFromStep1() {
+    if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
+    const err = validateStep1();
+    if (err) { setSubmitError(err); return; }
     setSubmitError(null);
-    const e1 = validateStep1();
-    const e2 = validateStep2();
-    if (e1 || e2) { setSubmitError(e1 || e2); return; }
+    setStep(2);
+  }
+
+  function goNextFromStep2() {
+    const err = validateStep2();
+    if (err) { setSubmitError(err); return; }
+    setSubmitError(null);
+    setStep(3);
+  }
+
+  function goToStep(target: 1 | 2 | 3) {
+    if (target === step) return;
+    // Completed steps are clickable to go back; no skipping forward past validation.
+    if (target < step) { setSubmitError(null); setStep(target); return; }
+    if (step === 1 && target === 2) { goNextFromStep1(); return; }
+    if (step === 2 && target === 3) { goNextFromStep2(); return; }
+    // No skipping from 1 directly to 3.
+  }
+
+  async function submit() {
+    const err = validateStep1() ?? validateStep2();
+    if (err) { setSubmitError(err); return; }
+    if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
     setSubmitting(true);
+    setSubmitError(null);
     try {
-      const payload = {
+      const body = {
         items: items.map((it) => ({
           categoryId: it.categoryId,
-          estimatedWeightKg: round2(Number(it.estimatedWeightKg)),
+          estimatedWeightKg: Number(it.estimatedWeightKg),
           ...(it.description.trim() ? { description: it.description.trim() } : {}),
           ...(it.wasteImageUrl ? { wasteImageUrl: it.wasteImageUrl } : {}),
         })),
-        areaId,
-        address: address.trim(),
-        preferredDate,
-        preferredTimeSlot,
-        ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+        pickup: {
+          areaId,
+          address: address.trim(),
+          preferredDate,
+          preferredTimeSlot,
+          ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
+        },
       };
-      const res = await apiFetch<CreateResponse>("/api/customer/requests", { method: "POST", body: payload });
+      const res = await apiFetch<CreateResponse>("/api/customer/requests", { method: "POST", body });
       router.push(`/dashboard/requests/${res.data.id}?created=1`);
-      router.refresh();
     } catch (e) {
       setSubmitError(e instanceof ApiClientError ? e.message : "Failed to submit request.");
       setSubmitting(false);
@@ -176,55 +215,102 @@ export function RequestPickupForm() {
   if (loading) return <div className="space-y-3">{[1,2,3].map((i) => <div key={i} className="h-16 animate-pulse rounded-md bg-slate-100" />)}</div>;
   if (loadError) return <div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{loadError}</div>;
 
+  const selectedItems = items.map((it) => {
+    const cat = categories.find((c) => c.id === it.categoryId);
+    return { ...it, category: cat };
+  });
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2 text-sm">
-        {[1,2,3].map((n) => (
-          <button key={n} type="button" onClick={() => setStep(n as 1|2|3)} className={`rounded-full px-3 py-1 ${step === n ? "bg-emerald-600 text-white" : "bg-slate-100 text-slate-700"}`}>
-            {n}. {n === 1 ? "Items" : n === 2 ? "Pickup details" : "Review"}
-          </button>
-        ))}
-      </div>
+      <nav aria-label="Request steps" className="flex flex-wrap gap-2 text-sm">
+        {STEPS.map((s) => {
+          const completed = step > s.n;
+          const current = step === s.n;
+          return (
+            <button
+              key={s.n}
+              type="button"
+              onClick={() => goToStep(s.n)}
+              className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 ${current ? "bg-emerald-600 text-white" : completed ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"}`}
+              aria-current={current ? "step" : undefined}
+            >
+              <span className="font-medium">{completed ? "✓" : `0${s.n}`}</span>
+              <span>{s.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       {step === 1 && (
         <Card>
-          <CardHeader><CardTitle className="text-base">Waste items</CardTitle></CardHeader>
-          <CardContent className="space-y-4">
-            {items.map((it, idx) => (
-              <div key={idx} className="rounded-md border border-slate-200 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-medium text-slate-800">Item {idx + 1}</p>
-                  {items.length > 1 && <Button type="button" variant="ghost" onClick={() => removeItem(idx)}>Remove</Button>}
-                </div>
-                <div className="grid gap-3 md:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor={`cat-${idx}`}>Category</Label>
-                    <select id={`cat-${idx}`} className="flex h-10 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={it.categoryId} onChange={(e) => updateItem(idx, { categoryId: e.target.value })}>
-                      <option value="">Select category</option>
-                      {categories.map((c) => <option key={c.id} value={c.id}>{c.name} ({formatBdtFromMinor(c.pricePerKgMinor)}/kg)</option>)}
-                    </select>
+          <CardHeader>
+            <CardTitle className="text-base">Materials</CardTitle>
+            <p className="text-sm text-slate-600">Select the materials you want picked up. Choose one or more categories and enter an estimated weight for each.</p>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {categories.map((c) => {
+                const selected = selectedIds.has(c.id);
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => toggleCategory(c.id)}
+                    className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"}`}
+                    aria-pressed={selected}
+                  >
+                    <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${selected ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-transparent"}`} aria-hidden="true">✓</span>
+                    {c.imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-md border border-slate-200 object-cover" />
+                    ) : (
+                      <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-500" aria-hidden="true">
+                        {(c.name || "?").slice(0, 1).toUpperCase()}
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-slate-900">{c.name}</span>
+                      {c.description ? <span className="mt-0.5 block line-clamp-2 text-xs text-slate-600">{c.description}</span> : null}
+                      <span className="mt-1 block text-xs font-medium text-emerald-700">{formatBdtFromMinor(c.pricePerKgMinor)}/kg</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {selectedItems.length > 0 && (
+              <div className="space-y-3">
+                <p className="text-sm font-medium text-slate-800">Estimated weight per material</p>
+                {selectedItems.map((it, idx) => (
+                  <div key={it.categoryId} className="rounded-md border border-slate-200 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-slate-900">{it.category?.name ?? `Item ${idx + 1}`}</p>
+                        <p className="text-xs text-slate-500">{formatBdtFromMinor(it.category?.pricePerKgMinor ?? 0)}/kg</p>
+                      </div>
+                      <Button type="button" variant="ghost" size="sm" onClick={() => toggleCategory(it.categoryId)}>Remove</Button>
+                    </div>
+                    <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label htmlFor={`w-${it.categoryId}`}>Estimated weight (kg)</Label>
+                        <Input id={`w-${it.categoryId}`} type="number" min="0.01" step="0.01" value={it.estimatedWeightKg} onChange={(e) => updateItem(it.categoryId, { estimatedWeightKg: e.target.value })} placeholder="e.g. 2.50" />
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor={`img-${it.categoryId}`}>Add photo (optional)</Label>
+                        <Input id={`img-${it.categoryId}`} type="file" accept="image/jpeg,image/png,image/webp" disabled={it.uploading} onChange={(e) => void uploadItemImage(it.categoryId, e.target.files?.[0] ?? null)} />
+                        {it.uploading && <p className="text-xs text-slate-500">Uploading...</p>}
+                        {it.wasteImageUrl && <p className="text-xs text-emerald-700">Photo uploaded.</p>}
+                        {it.error && <p className="text-xs text-red-600">{it.error}</p>}
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-1">
-                    <Label htmlFor={`w-${idx}`}>Estimated weight (kg)</Label>
-                    <Input id={`w-${idx}`} type="number" min="0.01" step="0.01" value={it.estimatedWeightKg} onChange={(e) => updateItem(idx, { estimatedWeightKg: e.target.value })} placeholder="e.g. 2.50" />
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`desc-${idx}`}>Description (optional)</Label>
-                  <Input id={`desc-${idx}`} value={it.description} onChange={(e) => updateItem(idx, { description: e.target.value })} placeholder="e.g. clean plastic bottles" />
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor={`img-${idx}`}>Waste image (optional)</Label>
-                  <Input id={`img-${idx}`} type="file" accept="image/jpeg,image/png,image/webp" disabled={it.uploading} onChange={(e) => void uploadItemImage(idx, e.target.files?.[0] ?? null)} />
-                  {it.uploading && <p className="text-xs text-slate-500">Uploading...</p>}
-                  {it.wasteImageUrl && <p className="text-xs text-emerald-700 break-all">Image uploaded.</p>}
-                  {it.error && <p className="text-xs text-red-600">{it.error}</p>}
-                </div>
+                ))}
               </div>
-            ))}
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={addItem} disabled={items.length >= 10}>Add item</Button>
-              <Button type="button" onClick={() => { const err = validateStep1(); if (err) setSubmitError(err); else { setSubmitError(null); setStep(2); } }}>Next</Button>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+              <p className="text-sm text-slate-600">{items.length} material{items.length === 1 ? "" : "s"} · {weighedCount} weighed</p>
+              <Button type="button" onClick={goNextFromStep1} disabled={!canContinueStep1}>Continue</Button>
             </div>
           </CardContent>
         </Card>
@@ -235,6 +321,10 @@ export function RequestPickupForm() {
           <CardHeader><CardTitle className="text-base">Pickup details</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1 md:col-span-2">
+                <Label htmlFor="address">Pickup address</Label>
+                <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, road, area..." />
+              </div>
               <div className="space-y-1">
                 <Label htmlFor="area">Service area</Label>
                 <select id="area" className="flex h-10 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={areaId} onChange={(e) => setAreaId(e.target.value)}>
@@ -243,15 +333,9 @@ export function RequestPickupForm() {
                 </select>
               </div>
               <div className="space-y-1">
-                <Label htmlFor="date">Preferred date</Label>
-                <Input id="date" type="date" min={todayLocalIsoDate()} value={preferredDate} onChange={(e) => setPreferredDate(e.target.value)} />
+                <Label htmlFor="preferredDate">Preferred pickup date</Label>
+                <Input id="preferredDate" type="date" min={todayLocalIsoDate()} value={preferredDate} onChange={(e) => setPreferredDate(e.target.value)} />
               </div>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="address">Pickup address</Label>
-              <textarea id="address" className="min-h-[90px] w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, road, area details" />
-            </div>
-            <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="slot">Preferred time slot</Label>
                 <select id="slot" className="flex h-10 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={preferredTimeSlot} onChange={(e) => setPreferredTimeSlot(e.target.value as TimeSlot | "")}>
@@ -259,14 +343,14 @@ export function RequestPickupForm() {
                   {TIME_SLOTS.map((s) => <option key={s} value={s}>{TIME_SLOT_LABELS[s]}</option>)}
                 </select>
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="instructions">Instructions (optional)</Label>
-                <Input id="instructions" value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Gate code, call before arrival, etc." />
+              <div className="space-y-1 md:col-span-2">
+                <Label htmlFor="instructions">Additional instructions (optional)</Label>
+                <textarea id="instructions" className="flex min-h-[96px] w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="Gate code, call before arrival, etc." />
               </div>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setStep(1)}>Back</Button>
-              <Button type="button" onClick={() => { const err = validateStep2(); if (err) setSubmitError(err); else { setSubmitError(null); setStep(3); } }}>Review</Button>
+              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(1); }}>Back</Button>
+              <Button type="button" onClick={goNextFromStep2}>Review request</Button>
             </div>
           </CardContent>
         </Card>
@@ -274,10 +358,10 @@ export function RequestPickupForm() {
 
       {step === 3 && (
         <Card>
-          <CardHeader><CardTitle className="text-base">Review & confirm</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Review</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Preliminary estimate (client-side display only). The server calculates and saves the official estimate after submission.
+              Preliminary — the server calculates the official estimate.
             </div>
             <div className="space-y-2 text-sm">
               {preliminary.lines.map((l, i) => (
@@ -291,15 +375,17 @@ export function RequestPickupForm() {
                 <span>{formatBdtFromMinor(preliminary.feeMinor)}</span>
               </div>
             </div>
-            <div className="text-sm text-slate-700 space-y-1">
-              <p><span className="font-medium">Area:</span> {areas.find((a) => a.id === areaId)?.name ?? areaId}</p>
+            <div className="space-y-1 text-sm text-slate-700">
               <p><span className="font-medium">Address:</span> {address}</p>
-              <p><span className="font-medium">Preferred:</span> {preferredDate} ({preferredTimeSlot ? TIME_SLOT_LABELS[preferredTimeSlot] : ""})</p>
+              <p><span className="font-medium">Area:</span> {areas.find((a) => a.id === areaId)?.name ?? areaId}</p>
+              <p><span className="font-medium">Preferred date:</span> {preferredDate}</p>
+              <p><span className="font-medium">Time slot:</span> {preferredTimeSlot ? TIME_SLOT_LABELS[preferredTimeSlot] : ""}</p>
+              {instructions.trim() ? <p><span className="font-medium">Instructions:</span> {instructions}</p> : null}
             </div>
             {submitError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</div>}
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => setStep(2)} disabled={submitting}>Back</Button>
-              <Button type="button" onClick={() => void submit()} disabled={submitting}>{submitting ? "Submitting..." : "Submit request"}</Button>
+              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(2); }} disabled={submitting}>Back</Button>
+              <Button type="button" onClick={() => void submit()} disabled={submitting || items.some((it) => it.uploading)}>{submitting ? "Submitting..." : "Submit request"}</Button>
             </div>
           </CardContent>
         </Card>
