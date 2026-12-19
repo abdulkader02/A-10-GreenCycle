@@ -3,6 +3,7 @@ import { Leaf, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getServerSession } from "@/lib/auth-guard";
 import { isRole } from "@/lib/auth-redirect";
+import { SiteNavLinks } from "./site-nav-links";
 import { SiteNavbarUserMenu } from "./site-navbar-user-menu";
 
 const links = [
@@ -27,11 +28,7 @@ export async function SiteNavbar() {
         </Link>
 
         <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className="text-sm font-medium text-slate-700 transition-colors hover:text-emerald-700">
-              {l.label}
-            </Link>
-          ))}
+          <SiteNavLinks links={links} variant="desktop" />
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
@@ -51,11 +48,7 @@ export async function SiteNavbar() {
           </summary>
           <div className="absolute right-0 mt-2 w-64 rounded-lg border border-emerald-100 bg-white p-3 shadow-lg">
             <nav aria-label="Mobile" className="flex flex-col gap-1">
-              {links.map((l) => (
-                <Link key={l.href} href={l.href} className="rounded-md px-3 py-2 text-sm text-slate-700 hover:bg-emerald-50 hover:text-emerald-800">
-                  {l.label}
-                </Link>
-              ))}
+              <SiteNavLinks links={links} variant="mobile" />
               <div className="mt-2 border-t border-slate-100 pt-3">
                 {role ? (
                   <SiteNavbarUserMenu name={name} role={role} />
