@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, Recycle, Scale, Truck } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatBdtFromMinor } from "@/lib/format-money";
+import { Card, CardContent } from "@/components/ui/card";
+import { CategoryCard } from "@/components/public/category-card";
 import { getPublicCategories } from "@/lib/public-api";
 
 export const metadata: Metadata = {
@@ -68,15 +68,9 @@ export default async function ServicesPage() {
             ) : result.categories.length === 0 ? (
               <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">No active categories are available right now.</div>
             ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {result.categories.map((cat) => (
-                  <Card key={cat.id}>
-                    <CardHeader className="pb-2"><CardTitle className="text-base">{cat.name}</CardTitle></CardHeader>
-                    <CardContent className="text-sm text-slate-600">
-                      <p className="line-clamp-2">{cat.description}</p>
-                      <p className="mt-2 font-medium text-emerald-800">{formatBdtFromMinor(cat.pricePerKgMinor)} / kg</p>
-                    </CardContent>
-                  </Card>
+                  <CategoryCard key={cat.id} category={cat} />
                 ))}
               </div>
             )}

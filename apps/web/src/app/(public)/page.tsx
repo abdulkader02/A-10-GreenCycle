@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Leaf, Recycle, ShieldCheck, Truck, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatBdtFromMinor } from "@/lib/format-money";
+import { Card, CardContent } from "@/components/ui/card";
+import { CategoryCard } from "@/components/public/category-card";
 import { getPublicCategories } from "@/lib/public-api";
 
 const HOW_IT_WORKS = [
@@ -106,21 +106,9 @@ export default async function HomePage() {
           ) : result.categories.length === 0 ? (
             <div className="rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">No active categories are available right now.</div>
           ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {result.categories.slice(0, 6).map((cat) => (
-                <Card key={cat.id} className="overflow-hidden transition-transform duration-200 hover:-translate-y-0.5">
-                  <div className="aspect-[4/3] bg-emerald-50">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={cat.imageUrl} alt={cat.name} className="h-full w-full object-cover" loading="lazy" />
-                  </div>
-                  <CardHeader className="pb-2">
-                    <CardTitle className="text-lg">{cat.name}</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2 text-sm text-slate-600">
-                    <p className="line-clamp-2">{cat.description}</p>
-                    <p className="font-medium text-emerald-800">{formatBdtFromMinor(cat.pricePerKgMinor)} / kg</p>
-                  </CardContent>
-                </Card>
+                <CategoryCard key={cat.id} category={cat} />
               ))}
             </div>
           )}
