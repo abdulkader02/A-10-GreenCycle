@@ -25,13 +25,14 @@ export function SiteFooter() {
         </div>
 
         <div>
-          <h2 className="text-sm font-semibold text-white">Pages</h2>
+          <h2 className="text-sm font-semibold text-white">Quick navigation</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/about">About</Link></li>
             <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/services">Services</Link></li>
             <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/waste-categories">Waste Categories</Link></li>
             <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/privacy-policy">Privacy Policy</Link></li>
             <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/terms">Terms</Link></li>
+            <li><Link className="text-slate-400 hover:text-emerald-300 transition-colors" href="/chat">AI Assistant</Link></li>
           </ul>
         </div>
 
