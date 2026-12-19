@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Leaf, Menu, Shield, Truck } from "lucide-react";
+import { ArrowLeft, Leaf, Menu, Shield, Truck } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
 import { DashboardNavLinks, type DashboardNavItem } from "@/components/dashboard-nav";
 
@@ -115,14 +115,18 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="border-b border-emerald-100 bg-white/90 px-4 py-4 backdrop-blur sm:px-6 md:px-8">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <div>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <Link
+                href="/"
+                aria-label="Go back to home"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-white text-emerald-700 transition-colors hover:bg-emerald-50 hover:text-emerald-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <div className="min-w-0 flex-1 text-right">
                 <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">{ROLE_LABEL[role]} dashboard</p>
                 <p className="text-sm text-slate-600">Signed in as {user.name}</p>
-              </div>
-              <div className="flex items-center gap-3">
-                <Link href="/" className="text-sm font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800">Home</Link>
-                <span className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 md:inline">{user.email}</span>
+                <span className="mt-2 hidden rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-600 md:inline-block">{user.email}</span>
               </div>
             </div>
           </header>
