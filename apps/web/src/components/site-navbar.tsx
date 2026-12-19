@@ -8,9 +8,9 @@ import { SiteNavbarUserMenu } from "./site-navbar-user-menu";
 
 const links = [
   { href: "/", label: "Home" },
-  { href: "/about", label: "About Us" },
   { href: "/services", label: "Services" },
   { href: "/waste-categories", label: "Categories" },
+  { href: "/about", label: "About Us" },
 ];
 
 export async function SiteNavbar() {
