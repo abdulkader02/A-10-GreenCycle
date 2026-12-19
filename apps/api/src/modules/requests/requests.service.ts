@@ -11,6 +11,11 @@ import { Notification } from "../../models/Notification.js";
 
 type UserDoc = { _id: mongoose.Types.ObjectId; name?: string; email?: string; phone?: string | null; role?: string; banned?: boolean | null; banExpires?: Date | null };
 
+export function buildRequestListSort(sortBy: string, sortOrder: "asc" | "desc"): Record<string, 1 | -1> {
+  const dir = sortOrder === "asc" ? 1 : -1;
+  return sortBy === "_id" ? { _id: dir } : { [sortBy]: dir, _id: dir };
+}
+
 export function todayUtcDateOnly(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -213,7 +218,7 @@ export async function listCustomerRequests(input: {
   if (input.status) filter.status = input.status;
   if (input.search) filter.requestNumber = new RegExp(input.search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
   const skip = (input.page - 1) * input.limit;
-  const sort: Record<string, 1 | -1> = { [input.sortBy]: input.sortOrder === "asc" ? 1 : -1 };
+  const sort = buildRequestListSort(input.sortBy, input.sortOrder);
   const [items, total] = await Promise.all([
     CollectionRequest.find(filter).sort(sort).skip(skip).limit(input.limit).lean(),
     CollectionRequest.countDocuments(filter),
@@ -315,7 +320,7 @@ export async function listAdminRequests(input: {
     filter.$or = [{ requestNumber: rx }, { "customer.name": rx }, { "customer.email": rx }, { "customer.phone": rx }];
   }
   const skip = (input.page - 1) * input.limit;
-  const sort: Record<string, 1 | -1> = { [input.sortBy]: input.sortOrder === "asc" ? 1 : -1 };
+  const sort = buildRequestListSort(input.sortBy, input.sortOrder);
   const [items, total] = await Promise.all([
     CollectionRequest.find(filter).sort(sort).skip(skip).limit(input.limit).lean(),
     CollectionRequest.countDocuments(filter),
@@ -494,7 +499,7 @@ export async function listOperatorRequests(input: { operatorId: string; page: nu
     filter.$or = [{ requestNumber: rx }, { "customer.name": rx }, { "pickup.areaName": rx }];
   }
   const skip = (input.page - 1) * input.limit;
-  const sort: Record<string, 1 | -1> = { [input.sortBy]: input.sortOrder === "asc" ? 1 : -1 };
+  const sort = buildRequestListSort(input.sortBy, input.sortOrder);
   const [items, total] = await Promise.all([
     CollectionRequest.find(filter).sort(sort).skip(skip).limit(input.limit).lean(),
     CollectionRequest.countDocuments(filter),
