@@ -10,8 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type Category = { id: string; name: string; pricePerKgMinor: number; isActive: boolean };
-type Area = { id: string; name: string; city: string; isActive: boolean };
+type Category = { id: string; name: string; pricePerKgMinor: number };
+type Area = { id: string; name: string; city: string };
 type ListResponse<T> = { success: true; data: T[]; meta?: unknown };
 type UploadResponse = { success: true; data: { url: string; deleteUrl?: string } };
 type CreateResponse = { success: true; data: { id: string; requestNumber: string; estimatedFeeMinor: number } };
@@ -56,8 +56,8 @@ export function RequestPickupForm() {
           apiFetch<ListResponse<Area>>("/api/service-areas?limit=100&isActive=true"),
         ]);
         if (!mounted) return;
-        setCategories(catRes.data.filter((c) => c.isActive));
-        setAreas(areaRes.data.filter((a) => a.isActive));
+        setCategories(catRes.data);
+        setAreas(areaRes.data);
       } catch (e) {
         if (!mounted) return;
         setLoadError(e instanceof ApiClientError ? e.message : "Failed to load form data.");
