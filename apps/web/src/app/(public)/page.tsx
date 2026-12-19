@@ -54,8 +54,8 @@ export default async function HomePage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <RequestPickupCta />
-              <Link href="/waste-categories">
-                <Button variant="outline" type="button">View categories <ArrowRight className="h-4 w-4" aria-hidden="true" /></Button>
+              <Link href="/services">
+                <Button variant="outline" type="button">Explore Services <ArrowRight className="h-4 w-4" aria-hidden="true" /></Button>
               </Link>
             </div>
             <p className="text-xs text-slate-500">Create an account to submit pickup requests and track progress.</p>
