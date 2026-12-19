@@ -150,6 +150,8 @@ export function RequestPickupForm() {
   function validateStep2(): string | null {
     if (!areaId) return "Select a service area";
     if (!address.trim()) return "Address is required";
+    if (address.trim().length < 10) return "Address must be at least 10 characters.";
+    if (address.trim().length > 300) return "Address must be at most 300 characters.";
     if (!preferredDate) return "Preferred date is required";
     if (preferredDate < todayLocalIsoDate()) return "Preferred date cannot be in the past";
     if (!TIME_SLOTS.includes(preferredTimeSlot as TimeSlot)) return "Select a valid time slot";
@@ -321,7 +323,8 @@ export function RequestPickupForm() {
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1 md:col-span-2">
                 <Label htmlFor="address">Pickup address</Label>
-                <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, road, area..." />
+                <Input id="address" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, road, area..." maxLength={300} />
+                <p className="text-xs text-slate-500">{address.length} / 300</p>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="area">Service area</Label>
