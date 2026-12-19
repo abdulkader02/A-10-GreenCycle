@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CalendarClock, Recycle, Scale, Truck } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { AWARENESS_FACTS, HOW_IT_WORKS } from "@/lib/public-content";
+import { CategoryCard } from "@/components/public/category-card";
+import { HOW_IT_WORKS } from "@/lib/public-content";
+import { getPublicCategories } from "@/lib/public-api";
 
 export const metadata: Metadata = {
   title: "Services | GreenCycle",
@@ -35,7 +37,9 @@ const SERVICES = [
   },
 ] as const;
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const result = await getPublicCategories();
+
   return (
     <main>
       <section className="border-b border-emerald-100 bg-emerald-50/40">
@@ -82,55 +86,47 @@ export default function ServicesPage() {
       <section className="border-y border-emerald-100 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">How collection works</p>
-            <h2 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Five simple steps</h2>
+            <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Collection services</p>
+            <h2 className="mt-2 text-2xl font-bold text-slate-900">Available collection services</h2>
+            <p className="mt-2 text-slate-600">Active waste categories available for pickup requests.</p>
           </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-5">
-            {HOW_IT_WORKS.map((step, index) => {
-              const Icon = step.icon;
-              return (
-                <div key={step.title} className="rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-emerald-700">Step {index + 1}</span>
-                    <Icon className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-                  </div>
-                  <h3 className="mt-3 font-semibold text-slate-900">{step.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600">{step.description}</p>
-                </div>
-              );
-            })}
-          </div>
+          {!result.ok ? (
+            <div className="mt-8 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              {result.error}
+            </div>
+          ) : result.categories.length === 0 ? (
+            <div className="mt-8 rounded-lg border border-dashed border-slate-200 px-4 py-8 text-center text-sm text-slate-600">
+              No active collection services yet.
+            </div>
+          ) : (
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {result.categories.map((cat) => (
+                <CategoryCard key={cat.id} category={cat} showLearnMore={false} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
         <div className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">Impact</p>
-          <h2 className="mt-2 text-2xl font-bold text-slate-900">Why recycling matters</h2>
-          <p className="mt-2 text-slate-600">Sourced facts from the U.S. EPA.</p>
+          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-700">How collection works</p>
+          <h2 className="mt-2 text-2xl font-bold text-slate-900 sm:text-3xl">Five simple steps</h2>
         </div>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
-          {AWARENESS_FACTS.map((item) => (
-            <div key={item.sourceUrl + item.fact} className="flex gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4">
-              <Recycle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />
-              <div className="text-sm text-slate-700">
-                <p>{item.fact}</p>
-                <a
-                  href={item.sourceUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-block text-xs font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800"
-                >
-                  Source: {item.sourceName}
-                </a>
+        <div className="mt-8 grid gap-4 md:grid-cols-5">
+          {HOW_IT_WORKS.map((step, index) => {
+            const Icon = step.icon;
+            return (
+              <div key={step.title} className="rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-emerald-700">Step {index + 1}</span>
+                  <Icon className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                </div>
+                <h3 className="mt-3 font-semibold text-slate-900">{step.title}</h3>
+                <p className="mt-2 text-sm text-slate-600">{step.description}</p>
               </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-8 rounded-xl border border-dashed border-slate-200 bg-white px-4 py-4">
-          <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">
-            Browse waste categories →
-          </Link>
+            );
+          })}
         </div>
       </section>
 
