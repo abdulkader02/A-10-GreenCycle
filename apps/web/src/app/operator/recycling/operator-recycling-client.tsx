@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { ClipboardList } from "lucide-react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ActionLink } from "@/components/action-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -88,7 +89,7 @@ export function OperatorRecyclingClient() {
                       <td className="px-3 py-3">{r.pickup?.areaName ?? "-"}</td>
                       <td className="px-3 py-3">{r.actualWeightKg ?? "-"}{r.actualWeightKg != null ? " kg" : ""}</td>
                       <td className="px-3 py-3">{fmt(r.createdAt)}</td>
-                      <td className="whitespace-nowrap px-3 py-3"><Link className="text-emerald-700 underline underline-offset-2" href={`/operator/requests/${idOf(r)}`}>Record recycling</Link></td>
+                      <td className="whitespace-nowrap px-3 py-3"><ActionLink href={`/operator/requests/${idOf(r)}`} label="Record recycling" icon={ClipboardList} /></td>
                     </tr>
                   ))}
                 </tbody>

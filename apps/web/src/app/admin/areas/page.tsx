@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Pencil, Trash2 } from "lucide-react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -148,7 +149,7 @@ export default function AdminAreasPage() {
                 <td className="px-3 py-3"><p className="font-medium text-slate-900">{item.name}</p>{item.description ? <p className="max-w-md truncate text-xs text-slate-500">{item.description}</p> : null}</td>
                 <td className="px-3 py-3 text-slate-700">{item.city}</td>
                 <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${item.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{item.isActive ? "Active" : "Inactive"}</span></td>
-                <td className="px-3 py-3"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openEdit(item)}>Edit</Button><Button size="sm" variant="ghost" className="text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setConfirmDelete(item); setDeleteError(null); setOfferDeactivate(false); }}>Delete</Button></div></td>
+                <td className="px-3 py-3"><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(item)}><Pencil className="h-4 w-4" aria-hidden="true" />Edit</Button><Button size="sm" variant="ghost" className="gap-1.5 text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setConfirmDelete(item); setDeleteError(null); setOfferDeactivate(false); }}><Trash2 className="h-4 w-4" aria-hidden="true" />Delete</Button></div></td>
               </tr>))}
             </tbody></table></div>
           )}

@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { PAYMENT_STATUSES, REQUEST_STATUSES } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { formatBdtFromMinor } from "@/lib/format-money";
+import { ActionLink } from "@/components/action-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -64,7 +65,7 @@ export default function AdminRequestsPage() {
                 <td className="px-3 py-3 text-xs">{r.paymentStatus}</td>
                 <td className="px-3 py-3 text-slate-700">{r.pickup?.areaName ?? "-"}<div className="text-xs text-slate-500">{fmt(r.pickup?.preferredDate)}</div></td>
                 <td className="px-3 py-3">{formatBdtFromMinor(r.estimatedFeeMinor)}</td>
-                <td className="px-3 py-3"><Link className="text-emerald-700 underline underline-offset-2" href={`/admin/requests/${idOf(r)}`}>Details</Link></td>
+                <td className="px-3 py-3"><ActionLink href={`/admin/requests/${idOf(r)}`} label="View" icon={Eye} /></td>
               </tr>
             ))}
           </tbody></table></div>}

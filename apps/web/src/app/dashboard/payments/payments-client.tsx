@@ -1,8 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
+import { ActionLink } from "@/components/action-link";
 import { formatBdtFromMinor } from "@/lib/format-money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -87,7 +88,7 @@ export function PaymentsClient() {
                         <td className="py-2 pr-3">{fmtDate(p.paidAt ?? p.createdAt)}</td>
                         <td className="py-2 pr-3">{p.status}</td>
                         <td className="py-2">
-                          <Link className="text-emerald-700 underline underline-offset-2" href={`/dashboard/payments/${p._id}`}>View Details</Link>
+                          <ActionLink href={`/dashboard/payments/${p._id}`} label="View" icon={Eye} />
                         </td>
                       </tr>
                     );

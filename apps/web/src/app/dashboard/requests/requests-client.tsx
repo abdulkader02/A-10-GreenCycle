@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { REQUEST_STATUSES } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { formatBdtFromMinor } from "@/lib/format-money";
+import { ActionLink } from "@/components/action-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -113,7 +114,7 @@ export function RequestsClient() {
                     <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-700">{r.status}</span></td>
                     <td className="px-3 py-3 text-slate-700">{fmtDate(r.pickup?.preferredDate)}<div className="text-xs text-slate-500">{r.pickup?.areaName}</div></td>
                     <td className="px-3 py-3 text-slate-700">{formatBdtFromMinor(r.estimatedFeeMinor)}<div className="text-xs text-slate-500">{r.estimatedWeightKg} kg</div></td>
-                    <td className="px-3 py-3"><Link className="text-emerald-700 underline underline-offset-2" href={`/dashboard/requests/${idOf(r)}`}>View</Link></td>
+                    <td className="px-3 py-3"><ActionLink href={`/dashboard/requests/${idOf(r)}`} label="View" icon={Eye} /></td>
                   </tr>
                 ))}
               </tbody>

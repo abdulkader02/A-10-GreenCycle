@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -193,7 +194,7 @@ export function OperatorsClient({ initialOperators, loadError }: { initialOperat
                     <td className="px-3 py-3 text-slate-700">{op.email}</td>
                     <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${op.banned ? "bg-slate-100 text-slate-700" : "bg-emerald-100 text-emerald-800"}`}>{op.banned ? "Inactive" : "Active"}</span></td>
                     <td className="px-3 py-3 text-slate-700">{op.stats.assignedTotal}</td>
-                    <td className="px-3 py-3"><Button size="sm" variant="outline" onClick={() => void openDetail(op)}>View</Button></td>
+                    <td className="px-3 py-3"><Button size="sm" variant="outline" className="gap-1.5" onClick={() => void openDetail(op)}><Eye className="h-4 w-4" aria-hidden="true" />View</Button></td>
                   </tr>
                 ))}
                 {filtered.length === 0 ? <tr><td className="px-3 py-6 text-sm text-slate-500" colSpan={5}>No operators found.</td></tr> : null}

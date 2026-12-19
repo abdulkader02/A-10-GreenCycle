@@ -1,10 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Eye } from "lucide-react";
 import { REQUEST_STATUSES } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { formatBdtFromMinor } from "@/lib/format-money";
+import { ActionLink } from "@/components/action-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,7 @@ export default function OperatorRequestsPage() {
                 <td className="px-3 py-3"><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{r.status}</span></td>
                 <td className="px-3 py-3 text-slate-700">{r.pickup?.areaName ?? "-"}<div className="text-xs text-slate-500">{fmt(r.pickup?.preferredDate)}</div></td>
                 <td className="px-3 py-3">{formatBdtFromMinor(r.estimatedFeeMinor)}</td>
-                <td className="px-3 py-3"><Link className="text-emerald-700 underline underline-offset-2" href={`/operator/requests/${idOf(r)}`}>Details</Link></td>
+                <td className="px-3 py-3"><ActionLink href={`/operator/requests/${idOf(r)}`} label="View" icon={Eye} /></td>
               </tr>
             ))}
           </tbody></table></div>}
