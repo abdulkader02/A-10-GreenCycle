@@ -64,6 +64,10 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   });
 
   const text = await response.text();
+  if (response.ok && response.status === 204) {
+    return undefined as T;
+  }
+
   let payload: unknown = null;
   if (text) {
     try {

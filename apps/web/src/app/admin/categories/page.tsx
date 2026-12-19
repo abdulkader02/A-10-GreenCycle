@@ -193,7 +193,7 @@ export default function AdminCategoriesPage() {
   }
 
   async function doDelete() {
-    if (!confirmDelete) return;
+    if (!confirmDelete || deleteBusy) return;
     setDeleteBusy(true); setDeleteError(null);
     try {
       await apiFetch<unknown>(`/api/admin/categories/${confirmDelete.id}`, { method: "DELETE" });
@@ -291,7 +291,7 @@ export default function AdminCategoriesPage() {
                         <span className={`inline-flex rounded-full px-2 py-1 text-xs font-medium ${cat.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"}`}>{cat.isActive ? "Active" : "Inactive"}</span>
                       </td>
                       <td className="px-3 py-3">
-                        <div className="flex flex-wrap gap-2">
+                        <div className="flex flex-nowrap items-center gap-2">
                           <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openEdit(cat)}><Pencil className="h-4 w-4" aria-hidden="true" />Edit</Button>
                           <Button size="sm" variant="ghost" className="gap-1.5 text-red-700 hover:bg-red-50 hover:text-red-800" onClick={() => { setConfirmDelete(cat); setDeleteError(null); setOfferDeactivate(false); }}><Trash2 className="h-4 w-4" aria-hidden="true" />Delete</Button>
                         </div>
