@@ -65,7 +65,11 @@ export function parseSort(
   if (sortOrder !== "asc" && sortOrder !== "desc") {
     throw new AppError(400, "VALIDATION_ERROR", "sortOrder must be asc or desc");
   }
-  return { [sortBy]: sortOrder === "asc" ? 1 : -1 } as Record<string, 1 | -1>;
+  const dir = sortOrder === "asc" ? 1 : -1;
+  if (sortBy === "_id") {
+    return { _id: dir } as Record<string, 1 | -1>;
+  }
+  return { [sortBy]: dir, _id: dir } as Record<string, 1 | -1>;
 }
 
 export function parseBooleanQuery(value: unknown, field: string): boolean | undefined {
