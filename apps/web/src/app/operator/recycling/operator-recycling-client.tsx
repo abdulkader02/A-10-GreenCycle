@@ -69,17 +69,26 @@ export function OperatorRecyclingClient() {
             <p className="text-sm text-slate-600">No requests found for this filter.</p>
           ) : (
             <div className="overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead><tr className="border-b border-slate-200 text-left text-slate-600"><th className="py-2 pr-3 font-medium">Request</th><th className="py-2 pr-3 font-medium">Status</th><th className="py-2 pr-3 font-medium">Area</th><th className="py-2 pr-3 font-medium">Actual weight</th><th className="py-2 pr-3 font-medium">Created</th><th className="py-2 font-medium">Action</th></tr></thead>
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Request</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                    <th className="px-3 py-2 font-medium">Area</th>
+                    <th className="px-3 py-2 font-medium">Actual weight</th>
+                    <th className="px-3 py-2 font-medium">Created</th>
+                    <th className="whitespace-nowrap px-3 py-2 font-medium">Action</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {items.map((r) => (
-                    <tr key={idOf(r)} className="border-b border-slate-100">
-                      <td className="py-2 pr-3">{r.requestNumber}</td>
-                      <td className="py-2 pr-3">{r.status}</td>
-                      <td className="py-2 pr-3">{r.pickup?.areaName ?? "-"}</td>
-                      <td className="py-2 pr-3">{r.actualWeightKg ?? "-"}{r.actualWeightKg != null ? " kg" : ""}</td>
-                      <td className="py-2 pr-3">{fmt(r.createdAt)}</td>
-                      <td className="py-2"><Link className="text-emerald-700 underline underline-offset-2" href={`/operator/requests/${idOf(r)}`}>Open recycling form</Link></td>
+                    <tr key={idOf(r)} className="border-b border-slate-100 align-top">
+                      <td className="whitespace-nowrap px-3 py-3">{r.requestNumber}</td>
+                      <td className="px-3 py-3">{r.status}</td>
+                      <td className="px-3 py-3">{r.pickup?.areaName ?? "-"}</td>
+                      <td className="px-3 py-3">{r.actualWeightKg ?? "-"}{r.actualWeightKg != null ? " kg" : ""}</td>
+                      <td className="px-3 py-3">{fmt(r.createdAt)}</td>
+                      <td className="whitespace-nowrap px-3 py-3"><Link className="text-emerald-700 underline underline-offset-2" href={`/operator/requests/${idOf(r)}`}>Record recycling</Link></td>
                     </tr>
                   ))}
                 </tbody>
