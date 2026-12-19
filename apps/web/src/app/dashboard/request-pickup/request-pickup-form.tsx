@@ -196,13 +196,11 @@ export function RequestPickupForm() {
           ...(it.description.trim() ? { description: it.description.trim() } : {}),
           ...(it.wasteImageUrl ? { wasteImageUrl: it.wasteImageUrl } : {}),
         })),
-        pickup: {
-          areaId,
-          address: address.trim(),
-          preferredDate,
-          preferredTimeSlot,
-          ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-        },
+        areaId,
+        address: address.trim(),
+        preferredDate,
+        preferredTimeSlot,
+        ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
       };
       const res = await apiFetch<CreateResponse>("/api/customer/requests", { method: "POST", body });
       router.push(`/dashboard/requests/${res.data.id}?created=1`);
