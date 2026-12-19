@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { useCallback, useEffect, useState } from "react";
 import { TIME_SLOT_LABELS, type TimeSlot } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
@@ -61,7 +61,7 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
   }
 
   if (loading) return <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-16 animate-pulse rounded bg-slate-100" />)}</div>;
-  if (error && !doc) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><Link href="/admin/requests" className="text-emerald-700 underline">Back</Link></div>;
+  if (error && !doc) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><BackLink href="/admin/requests" label="Back to requests" /></div>;
   if (!doc) return null;
 
   const activeOps = ops.filter((o) => o.active);
@@ -70,7 +70,7 @@ export function AdminRequestDetailClient({ id }: { id: string }) {
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <Link href="/admin/requests" className="text-sm text-emerald-700 underline underline-offset-2">← Back to requests</Link>
+          <BackLink href="/admin/requests" label="Back to requests" />
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{doc.requestNumber}</h1>
           <p className="mt-1 text-sm text-slate-600">Created {fmt(doc.createdAt)}</p>
         </div>

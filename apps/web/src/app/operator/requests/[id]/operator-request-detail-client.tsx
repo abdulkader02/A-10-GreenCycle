@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TIME_SLOT_LABELS, TIME_SLOTS, UPLOAD_PURPOSES, type TimeSlot } from "@greencycle/shared";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
@@ -121,7 +121,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
   }, [doc]);
 
   if (loading) return <div className="space-y-3">{[1,2,3].map(i => <div key={i} className="h-16 animate-pulse rounded bg-slate-100" />)}</div>;
-  if (error && !doc) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><Link href="/operator/requests" className="text-emerald-700 underline">Back</Link></div>;
+  if (error && !doc) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><BackLink href="/operator/requests" label="Back to assigned requests" /></div>;
   if (!doc) return null;
 
   const canSchedule = doc.status === "APPROVED" || doc.status === "SCHEDULED";
@@ -133,7 +133,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/operator/requests" className="text-sm text-emerald-700 underline underline-offset-2">Back to assigned requests</Link>
+        <BackLink href="/operator/requests" label="Back to assigned requests" />
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">{doc.requestNumber}</h1>
         <p className="mt-1 text-sm text-slate-600">Status: <span className="font-medium">{doc.status}</span> | Payment: {doc.paymentStatus}</p>
       </div>
@@ -160,7 +160,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
             </div>
           ))}
           <div className="flex justify-between gap-3 pt-1 font-semibold"><span>Estimated total</span><span>{formatBdtFromMinor(doc.estimatedFeeMinor)}</span></div>
-          {doc.finalFeeMinor != null && <div className="flex justify-between gap-3 pt-1 font-semibold text-emerald-800"><span>Final fee (server)</span><span>{formatBdtFromMinor(doc.finalFeeMinor)}</span></div>}
+          {doc.finalFeeMinor != null && <div className="flex justify-between gap-3 pt-1 font-semibold text-emerald-800"><span>Final fee</span><span>{formatBdtFromMinor(doc.finalFeeMinor)}</span></div>}
           {doc.recyclingTotals && <div className="text-xs text-slate-600">Recycling totals: recyclable {doc.recyclingTotals.recyclableWeightKg ?? 0} kg, non-recyclable {doc.recyclingTotals.nonRecyclableWeightKg ?? 0} kg</div>}
         </CardContent></Card>
       </div>

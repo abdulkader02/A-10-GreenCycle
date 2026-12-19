@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BackLink } from "@/components/back-link";
 import { useEffect, useState } from "react";
 import { ApiClientError, apiFetch } from "@/lib/api-client";
 import { formatBdtFromMinor } from "@/lib/format-money";
@@ -45,13 +46,13 @@ export function PaymentDetailClient({ id }: { id: string }) {
   }, [id]);
 
   if (loading) return <div className="space-y-3">{[1,2,3].map((i) => <div key={i} className="h-14 animate-pulse rounded-md bg-slate-100" />)}</div>;
-  if (error) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><Link href="/dashboard/payments" className="text-emerald-700 underline">Back to payments</Link></div>;
+  if (error) return <div className="space-y-3"><div className="rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div><BackLink href="/dashboard/payments" label="Back to payments" /></div>;
   if (!doc) return null;
 
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/dashboard/payments" className="text-sm text-emerald-700 underline underline-offset-2">Back to payments</Link>
+        <BackLink href="/dashboard/payments" label="Back to payments" />
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-slate-900">Payment {doc.requestNumber}</h1>
       </div>
       <Card>
