@@ -17,7 +17,7 @@ type History = { status: string; at: string; byRole?: string; note?: string };
 type Doc = { _id?: string; id?: string; requestNumber: string; status: string; paymentStatus: string; estimatedWeightKg: number; estimatedFeeMinor: number; actualWeightKg?: number; finalFeeMinor?: number; customer?: { name?: string; email?: string; phone?: string }; pickup: { areaName?: string; city?: string; address: string; preferredDate: string; preferredTimeSlot: TimeSlot; instructions?: string }; schedule?: { date?: string; timeSlot?: TimeSlot }; collection?: { collectedAt?: string; notes?: string; proofImageUrl?: string }; items: Item[]; statusHistory: History[]; createdAt: string; recyclingTotals?: { recyclableWeightKg?: number; nonRecyclableWeightKg?: number } };
 type One = { success: true; data: Doc };
 type UploadResponse = { success: true; data: { url: string } };
-type Center = { _id: string; name: string; isActive?: boolean };
+type Center = { id: string; name: string };
 type CentersResponse = { success: true; data: Center[] };
 type RecyclingResponse = { success: true; data: { request: Doc; allProcessed: boolean } };
 
@@ -86,7 +86,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
     void (async () => {
       try {
         const res = await apiFetch<CentersResponse>("/api/recycling-centers");
-        setCenters((res.data ?? []).filter((c) => c && c._id && c.name));
+        setCenters((res.data ?? []).filter((c) => c && c.id && c.name));
       } catch (e) {
         setCentersError(e instanceof ApiClientError ? e.message : "Failed to load recycling centers.");
       }
@@ -247,7 +247,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
                       <div className="space-y-1"><Label htmlFor={`center-${itemId}`}>Recycling center (optional)</Label>
                         <select id={`center-${itemId}`} className="flex h-10 w-full rounded-md border border-emerald-200 bg-white px-3 py-2 text-sm" value={input.centerId} onChange={(e) => setRecyclingInputs((p) => ({ ...p, [itemId]: { ...input, centerId: e.target.value } }))}>
                           <option value="">No center</option>
-                          {centers.map((c) => <option key={c._id} value={c._id}>{c.name}</option>)}
+                          {centers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                         </select>
                       </div>
                       <div className="space-y-1 md:col-span-2"><Label htmlFor={`rnote-${itemId}`}>Notes (optional)</Label><textarea id={`rnote-${itemId}`} className="min-h-[70px] w-full rounded-md border border-slate-300 px-3 py-2 text-sm" maxLength={500} value={input.notes} onChange={(e) => setRecyclingInputs((p) => ({ ...p, [itemId]: { ...input, notes: e.target.value } }))} /></div>
