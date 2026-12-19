@@ -14,7 +14,7 @@ type Category = { id: string; name: string; description?: string; imageUrl?: str
 type Area = { id: string; name: string; city: string };
 type ListResponse<T> = { success: true; data: T[]; meta?: unknown };
 type UploadResponse = { success: true; data: { url: string; deleteUrl?: string } };
-type CreateResponse = { success: true; data: { id: string; requestNumber: string; estimatedFeeMinor: number } };
+type CreateResponse = { success: true; data: { id?: string; _id?: string; requestNumber: string; estimatedFeeMinor: number } };
 
 type ItemForm = { categoryId: string; estimatedWeightKg: string; description: string; wasteImageUrl: string; uploading: boolean; error?: string };
 
@@ -205,7 +205,9 @@ export function RequestPickupForm() {
         ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
       };
       const res = await apiFetch<CreateResponse>("/api/customer/requests", { method: "POST", body });
-      router.push(`/dashboard/requests/${res.data.id}?created=1`);
+      const requestId = res.data.id ?? res.data._id;
+      if (!requestId) { setSubmitError("Request created but no id was returned."); setSubmitting(false); return; }
+      router.push(`/dashboard/requests/${requestId}?created=1`);
     } catch (e) {
       setSubmitError(e instanceof ApiClientError ? e.message : "Failed to submit request.");
       setSubmitting(false);
