@@ -1,41 +1,16 @@
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, Leaf, Recycle, ShieldCheck, Truck, Wallet } from "lucide-react";
+import { ArrowRight, CheckCircle2, Recycle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CategoryCard } from "@/components/public/category-card";
 import { getPublicCategories } from "@/lib/public-api";
-
-const HOW_IT_WORKS = [
-  { title: "Submit request", description: "Choose waste categories, add pickup details, and submit your collection request.", icon: Leaf },
-  { title: "Admin approves", description: "An admin reviews the request and approves it for collection.", icon: ShieldCheck },
-  { title: "Operator collects", description: "An assigned operator visits and collects the waste at the scheduled time.", icon: Truck },
-  { title: "Customer pays", description: "After collection is confirmed, you review the final fee and complete payment.", icon: Wallet },
-  { title: "Sorted & recycled", description: "Collected items are sorted so recyclable materials can be processed responsibly.", icon: Recycle },
-];
+import { AWARENESS_FACTS, HOW_IT_WORKS } from "@/lib/public-content";
 
 const WHY_CHOOSE_US = [
   { title: "Simple scheduling", description: "Request pickup with clear steps and track progress from one place." },
   { title: "Transparent pricing", description: "Category prices are shown per kilogram and final fees are based on collected weight." },
   { title: "Role-based workflow", description: "Customers, operators, and admins each get the tools they need." },
   { title: "Recycling-focused", description: "Collection records support sorting and recycling outcomes after pickup." },
-];
-
-const AWARENESS_FACTS = [
-  {
-    fact: "Recycling helps reduce the amount of waste sent to landfills and incinerators.",
-    sourceName: "U.S. EPA, Recycling Basics and Benefits",
-    sourceUrl: "https://www.epa.gov/recycle/recycling-basics-and-benefits",
-  },
-  {
-    fact: "Recycling conserves natural resources such as timber, water, and minerals by reducing the need for new raw materials.",
-    sourceName: "U.S. EPA, Recycling Basics and Benefits",
-    sourceUrl: "https://www.epa.gov/recycle/recycling-basics-and-benefits",
-  },
-  {
-    fact: "Food and liquid can contaminate recyclables, so containers should be empty, clean, and dry before recycling.",
-    sourceName: "U.S. EPA, How Do I Recycle Common Recyclables",
-    sourceUrl: "https://www.epa.gov/recycle/how-do-i-recycle-common-recyclables",
-  },
 ];
 
 const PREP_TIPS = [
