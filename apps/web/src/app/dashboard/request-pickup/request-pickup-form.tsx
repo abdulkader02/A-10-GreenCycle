@@ -38,9 +38,11 @@ function countDecimals(value: string) {
 const MAX_DECIMALS = 3;
 
 const STEPS = [
-  { n: 1 as const, label: "Materials" },
-  { n: 2 as const, label: "Pickup details" },
-  { n: 3 as const, label: "Review" },
+  { n: 1 as const, label: "Categories" },
+  { n: 2 as const, label: "Quantities" },
+  { n: 3 as const, label: "Pickup" },
+  { n: 4 as const, label: "Review" },
+  { n: 5 as const, label: "Submit" },
 ];
 
 export function RequestPickupForm() {
@@ -50,7 +52,7 @@ export function RequestPickupForm() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [items, setItems] = useState<ItemForm[]>([]);
 
   const [areaId, setAreaId] = useState("");
@@ -61,6 +63,7 @@ export function RequestPickupForm() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitSuccess, setSubmitSuccess] = useState<{ requestNumber: string } | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -140,6 +143,16 @@ export function RequestPickupForm() {
       const it = items[i];
       if (!it) return `Item ${i + 1}: select a category`;
       if (!it.categoryId) return `Item ${i + 1}: select a category`;
+    }
+    return null;
+  }
+
+  function validateStep2(): string | null {
+    if (items.length === 0) return "Add at least one item";
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it) return `Item ${i + 1}: select a category`;
+      if (!it.categoryId) return `Item ${i + 1}: select a category`;
       const w = Number(it.estimatedWeightKg);
       if (!Number.isFinite(w) || w <= 0) return `Item ${i + 1}: enter a valid weight (kg)`;
       if (countDecimals(it.estimatedWeightKg) > MAX_DECIMALS) return `Item ${i + 1}: weight can have at most 3 decimals`;
@@ -147,7 +160,7 @@ export function RequestPickupForm() {
     return null;
   }
 
-  function validateStep2(): string | null {
+  function validateStep3(): string | null {
     if (!areaId) return "Select a service area";
     if (!address.trim()) return "Address is required";
     if (address.trim().length < 10) return "Address must be at least 10 characters.";
@@ -158,10 +171,7 @@ export function RequestPickupForm() {
     return null;
   }
 
-  const canContinueStep1 = items.length > 0 && !items.some((it) => it.uploading) && items.every((it) => isValidWeight(it.estimatedWeightKg));
-
   function goNextFromStep1() {
-    if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
     const err = validateStep1();
     if (err) { setSubmitError(err); return; }
     setSubmitError(null);
@@ -169,23 +179,41 @@ export function RequestPickupForm() {
   }
 
   function goNextFromStep2() {
+    if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
     const err = validateStep2();
     if (err) { setSubmitError(err); return; }
     setSubmitError(null);
     setStep(3);
   }
 
-  function goToStep(target: 1 | 2 | 3) {
+  function goNextFromStep3() {
+    const err = validateStep3();
+    if (err) { setSubmitError(err); return; }
+    setSubmitError(null);
+    setStep(4);
+  }
+
+  function goNextFromStep4() {
+    const err = validateStep1() ?? validateStep2() ?? validateStep3();
+    if (err) { setSubmitError(err); return; }
+    if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
+    setSubmitError(null);
+    setStep(5);
+  }
+
+  function goToStep(target: 1 | 2 | 3 | 4 | 5) {
     if (target === step) return;
-    // Completed steps are clickable to go back; no skipping forward past validation.
     if (target < step) { setSubmitError(null); setStep(target); return; }
     if (step === 1 && target === 2) { goNextFromStep1(); return; }
     if (step === 2 && target === 3) { goNextFromStep2(); return; }
-    // No skipping from 1 directly to 3.
+    if (step === 3 && target === 4) { goNextFromStep3(); return; }
+    if (step === 4 && target === 5) { goNextFromStep4(); return; }
+    // No skipping forward past validation.
   }
 
   async function submit() {
-    const err = validateStep1() ?? validateStep2();
+    if (submitting || submitSuccess) return;
+    const err = validateStep1() ?? validateStep2() ?? validateStep3();
     if (err) { setSubmitError(err); return; }
     if (items.some((it) => it.uploading)) { setSubmitError("Please wait for image uploads to finish."); return; }
     setSubmitting(true);
@@ -207,6 +235,7 @@ export function RequestPickupForm() {
       const res = await apiFetch<CreateResponse>("/api/customer/requests", { method: "POST", body });
       const requestId = res.data.id ?? res.data._id;
       if (!requestId) { setSubmitError("Request created but no id was returned."); setSubmitting(false); return; }
+      setSubmitSuccess({ requestNumber: res.data.requestNumber });
       router.push(`/dashboard/requests/${requestId}?created=1`);
     } catch (e) {
       setSubmitError(e instanceof ApiClientError ? e.message : "Failed to submit request.");
@@ -221,6 +250,8 @@ export function RequestPickupForm() {
     const cat = categories.find((c) => c.id === it.categoryId);
     return { ...it, category: cat };
   });
+
+  const anyUploading = items.some((it) => it.uploading);
 
   return (
     <div className="space-y-4">
@@ -246,8 +277,8 @@ export function RequestPickupForm() {
       {step === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Materials</CardTitle>
-            <p className="text-sm text-slate-600">Select the materials you want picked up. Choose one or more categories and enter an estimated weight for each.</p>
+            <CardTitle className="text-base">Categories</CardTitle>
+            <p className="text-sm text-slate-600">Select one or more waste categories for this pickup request.</p>
           </CardHeader>
           <CardContent className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-2">
@@ -280,9 +311,25 @@ export function RequestPickupForm() {
               })}
             </div>
 
-            {selectedItems.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
+              <p className="text-sm text-slate-600">{items.length} categor{items.length === 1 ? "y" : "ies"} selected</p>
+              <Button type="button" onClick={goNextFromStep1} disabled={items.length === 0}>Continue</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {step === 2 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Quantities</CardTitle>
+            <p className="text-sm text-slate-600">Enter an estimated weight for each selected category. Description and photo are optional.</p>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {selectedItems.length === 0 ? (
+              <p className="text-sm text-slate-600">No categories selected. Go back and select at least one category.</p>
+            ) : (
               <div className="space-y-3">
-                <p className="text-sm font-medium text-slate-800">Estimated weight per material</p>
                 {selectedItems.map((it, idx) => (
                   <div key={it.categoryId} className="rounded-md border border-slate-200 p-3">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -298,6 +345,10 @@ export function RequestPickupForm() {
                         <Input id={`w-${it.categoryId}`} type="number" min="0.01" step="0.01" value={it.estimatedWeightKg} onChange={(e) => updateItem(it.categoryId, { estimatedWeightKg: e.target.value })} placeholder="e.g. 2.50" />
                       </div>
                       <div className="space-y-1">
+                        <Label htmlFor={`desc-${it.categoryId}`}>Description (optional)</Label>
+                        <Input id={`desc-${it.categoryId}`} value={it.description} onChange={(e) => updateItem(it.categoryId, { description: e.target.value })} placeholder="Optional notes for this item" />
+                      </div>
+                      <div className="space-y-1 sm:col-span-2">
                         <Label htmlFor={`img-${it.categoryId}`}>Add photo (optional)</Label>
                         <Input id={`img-${it.categoryId}`} type="file" accept="image/jpeg,image/png,image/webp" disabled={it.uploading} onChange={(e) => void uploadItemImage(it.categoryId, e.target.files?.[0] ?? null)} />
                         {it.uploading && <p className="text-xs text-slate-500">Uploading...</p>}
@@ -311,16 +362,19 @@ export function RequestPickupForm() {
             )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
-              <p className="text-sm text-slate-600">{items.length} material{items.length === 1 ? "" : "s"} · {weighedCount} weighed</p>
-              <Button type="button" onClick={goNextFromStep1} disabled={!canContinueStep1}>Continue</Button>
+              <p className="text-sm text-slate-600">{items.length} categor{items.length === 1 ? "y" : "ies"} · {weighedCount} weighed</p>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(1); }}>Back</Button>
+                <Button type="button" onClick={goNextFromStep2} disabled={items.length === 0 || anyUploading || !items.every((it) => isValidWeight(it.estimatedWeightKg))}>Continue</Button>
+              </div>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {step === 2 && (
+      {step === 3 && (
         <Card>
-          <CardHeader><CardTitle className="text-base">Pickup details</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="text-base">Pickup</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1 md:col-span-2">
@@ -352,14 +406,14 @@ export function RequestPickupForm() {
               </div>
             </div>
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(1); }}>Back</Button>
-              <Button type="button" onClick={goNextFromStep2}>Review request</Button>
+              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(2); }}>Back</Button>
+              <Button type="button" onClick={goNextFromStep3}>Continue</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {step === 3 && (
+      {step === 4 && (
         <Card>
           <CardHeader><CardTitle className="text-base">Review</CardTitle></CardHeader>
           <CardContent className="space-y-4">
@@ -387,14 +441,33 @@ export function RequestPickupForm() {
             </div>
             {submitError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</div>}
             <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(2); }} disabled={submitting}>Back</Button>
-              <Button type="button" onClick={() => void submit()} disabled={submitting || items.some((it) => it.uploading)}>{submitting ? "Submitting..." : "Submit request"}</Button>
+              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(3); }} disabled={submitting}>Back</Button>
+              <Button type="button" onClick={goNextFromStep4} disabled={submitting || anyUploading}>Continue</Button>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {submitError && step !== 3 && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</div>}
+      {step === 5 && (
+        <Card>
+          <CardHeader><CardTitle className="text-base">Submit</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-slate-600">Review is complete. Submit your request to send it for admin review.</p>
+            {submitSuccess ? (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+                Request submitted. Request number: {submitSuccess.requestNumber}. Redirecting to request details...
+              </div>
+            ) : null}
+            {submitError && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</div>}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => { setSubmitError(null); setStep(4); }} disabled={submitting || !!submitSuccess}>Back</Button>
+              <Button type="button" onClick={() => void submit()} disabled={submitting || !!submitSuccess || anyUploading}>{submitting ? "Submitting..." : "Submit request"}</Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {submitError && step !== 4 && step !== 5 && <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{submitError}</div>}
     </div>
   );
 }
