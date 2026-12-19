@@ -126,7 +126,7 @@ export default async function HomePage() {
           )}
         </div>
         <div className="mt-6">
-          <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">See all categories â†’</Link>
+          <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">See all categories →</Link>
         </div>
       </section>
 

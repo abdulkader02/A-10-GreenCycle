@@ -60,7 +60,7 @@ export default async function ServicesPage() {
               <h2 className="text-2xl font-bold text-slate-900">Categories we handle</h2>
               <p className="mt-2 text-slate-600">Live active categories from the GreenCycle catalog.</p>
             </div>
-            <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">View all categories â†’</Link>
+            <Link href="/waste-categories" className="text-sm font-medium text-emerald-700 hover:text-emerald-800">View all categories →</Link>
           </div>
           <div className="mt-8">
             {!result.ok ? (
@@ -89,10 +89,10 @@ export default async function ServicesPage() {
           <h2 className="text-2xl font-bold text-slate-900">Recycling education</h2>
           <p className="mt-3 max-w-3xl text-slate-600">Good recycling starts before pickup. Separating materials, keeping recyclables clean and dry, and following category guidance helps operators sort waste accurately and improves recycling outcomes.</p>
           <ul className="mt-4 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
-            <li>â€¢ Separate waste by category when possible.</li>
-            <li>â€¢ Keep paper and cardboard dry.</li>
-            <li>â€¢ Rinse containers when safe to do so.</li>
-            <li>â€¢ Check accepted examples before requesting pickup.</li>
+            <li>• Separate waste by category when possible.</li>
+            <li>• Keep paper and cardboard dry.</li>
+            <li>• Rinse containers when safe to do so.</li>
+            <li>• Check accepted examples before requesting pickup.</li>
           </ul>
         </div>
       </section>
