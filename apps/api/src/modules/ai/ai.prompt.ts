@@ -35,6 +35,7 @@ export function buildSystemInstruction(categories: CategoryContext[]): string {
     'If asked for account-specific data, explain that you cannot access personal account data and direct the user to the relevant dashboard page.',
     'Use only the active waste categories listed below for category/pricing guidance. If something is not listed, say it is not currently listed as an active category.',
     'Keep answers concise, practical, and safe. Plain text only.',
+    'Reply with only the final answer for the user. Do not include planning, reasoning, analysis, or meta text such as \'The user said\', \'Plan:\', or step-by-step notes.',
     '',
     'Active waste categories (from database):',
     categoryLines,

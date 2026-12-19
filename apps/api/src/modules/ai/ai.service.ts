@@ -93,7 +93,7 @@ function extractReply(payload: unknown): string {
     throw new AppError(502, 'AI_UPSTREAM_ERROR', 'AI service returned an invalid response.');
   }
   const text = content.parts
-    .map((p) => (isObject(p) && typeof p.text === 'string' ? p.text : ''))
+    .map((p) => (isObject(p) && typeof p.text === 'string' && p.thought !== true ? p.text : ''))
     .join('')
     .trim();
   if (!text) throw new AppError(502, 'AI_UPSTREAM_ERROR', 'AI service returned an empty response.');
@@ -138,6 +138,9 @@ export async function createChatReply(input: { body: unknown; config: AiConfig }
     console.error('[ai] chat failed code=AI_UPSTREAM_ERROR status=' + response.status);
     if (response.status === 429) {
       throw new AppError(429, 'RATE_LIMITED', 'AI assistant is rate limited. Please try again later.');
+    }
+    if (response.status === 500 || response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new AppError(502, 'AI_UPSTREAM_ERROR', 'The assistant is busy right now. Please try again in a moment.');
     }
     throw new AppError(502, 'AI_UPSTREAM_ERROR', 'AI assistant request failed.');
   }
