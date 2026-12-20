@@ -57,7 +57,7 @@ export function RequestPickupForm() {
 
   const [categorySearch, setCategorySearch] = useState("");
   const [categoryPage, setCategoryPage] = useState(1);
-  const CATEGORIES_PER_PAGE = 9;
+  const CATEGORIES_PER_PAGE = 10;
 
   const [areaId, setAreaId] = useState("");
   const [address, setAddress] = useState("");
