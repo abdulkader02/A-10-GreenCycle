@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, ClipboardList, LayoutDashboard, MapPinned, PlusCircle, Recycle, Shapes, UserCircle2 } from "lucide-react";
+import { Bell, ClipboardList, LayoutDashboard, MapPinned, Menu, PlusCircle, Recycle, Shapes, UserCircle2 } from "lucide-react";
 import { NotificationBadge } from "@/components/notification-badge";
 
 type NavIconName = "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling";
@@ -66,5 +67,41 @@ export function DashboardNavLinks({
         );
       })}
     </div>
+  );
+}
+
+export function MobileDashboardMenu({
+  items,
+  overviewHrefs,
+}: {
+  items: DashboardNavItem[];
+  overviewHrefs: string[];
+}) {
+  const detailsRef = useRef<HTMLDetailsElement | null>(null);
+  const pathname = usePathname();
+
+  useEffect(() => {
+    if (detailsRef.current) detailsRef.current.open = false;
+  }, [pathname]);
+
+  function handleClick(e: React.MouseEvent<HTMLElement>) {
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a")) {
+      if (detailsRef.current) detailsRef.current.open = false;
+    }
+  }
+
+  return (
+    <details ref={detailsRef} className="group rounded-lg border border-emerald-100 bg-emerald-50/40 md:hidden" open={false} onClick={handleClick}>
+      <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium text-slate-700">
+        <span className="flex items-center gap-2">
+          <Menu className="h-4 w-4" aria-hidden="true" />
+          Menu
+        </span>
+        <span className="text-xs text-slate-500 group-open:hidden">Open</span>
+        <span className="hidden text-xs text-slate-500 group-open:inline">Close</span>
+      </summary>
+      <DashboardNavLinks items={items} overviewHrefs={overviewHrefs} mobile />
+    </details>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { ArrowLeft, Leaf, Menu, Shield, Truck } from "lucide-react";
+import { ArrowLeft, Leaf, Shield, Truck } from "lucide-react";
 import { SignOutButton } from "@/features/auth/components/sign-out-button";
-import { DashboardNavLinks, type DashboardNavItem } from "@/components/dashboard-nav";
+import { DashboardNavLinks, MobileDashboardMenu, type DashboardNavItem } from "@/components/dashboard-nav";
 
 type DashboardRole = "customer" | "operator" | "admin";
 
@@ -89,17 +89,7 @@ export function DashboardShell({ role, user, children }: DashboardShellProps) {
           </div>
 
           <nav aria-label={`${ROLE_LABEL[role]} navigation`} className="px-3 pb-4 sm:px-4 md:px-4">
-            <details className="group rounded-lg border border-emerald-100 bg-emerald-50/40 md:hidden" open={false}>
-              <summary className="flex cursor-pointer list-none items-center justify-between px-3 py-2 text-sm font-medium text-slate-700">
-                <span className="flex items-center gap-2">
-                  <Menu className="h-4 w-4" aria-hidden="true" />
-                  Menu
-                </span>
-                <span className="text-xs text-slate-500 group-open:hidden">Open</span>
-                <span className="hidden text-xs text-slate-500 group-open:inline">Close</span>
-              </summary>
-              <DashboardNavLinks items={items} overviewHrefs={OVERVIEW_HREFS} mobile />
-            </details>
+            <MobileDashboardMenu items={items} overviewHrefs={OVERVIEW_HREFS} />
 
             <DashboardNavLinks items={items} overviewHrefs={OVERVIEW_HREFS} />
           </nav>
