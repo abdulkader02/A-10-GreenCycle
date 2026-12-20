@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import { Receipt } from "lucide-react";
+import { ActionLink } from "@/components/action-link";
 import { BackLink } from "@/components/back-link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
@@ -217,7 +218,7 @@ export function RequestDetailClient({ id }: { id: string }) {
               </div>
             )}
             <p className="text-xs text-slate-500">Estimate is saved by the server (BDT). Final fee is confirmed after collection.</p>
-            <p className="text-xs text-slate-500"><Link className="text-emerald-700 underline" href="/dashboard/payments">View payment history</Link></p>
+            <div className="pt-1"><ActionLink href="/dashboard/payments" label="View payment history" icon={Receipt} /></div>
           </CardContent>
         </Card>
       </div>
