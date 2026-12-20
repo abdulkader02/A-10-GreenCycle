@@ -2,11 +2,12 @@ import "server-only";
 import type { Role } from "@greencycle/shared";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "./auth";
+import { getAuth } from "./auth";
 import { isRole, ROLE_HOME_PATHS } from "./auth-redirect";
+import { withMongoRetry } from "./auth-runtime";
 
 export async function getServerSession() {
-  return auth.api.getSession({ headers: await headers() });
+  return withMongoRetry(async () => getAuth().api.getSession({ headers: await headers() }));
 }
 
 /**

@@ -3,11 +3,11 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/auth-guard";
 import { completeProfileHref, roleHomePath } from "@/lib/auth-redirect";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
 
   if (session) {
     const home = roleHomePath(session.user.role);

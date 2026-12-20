@@ -1,11 +1,10 @@
 import "server-only";
 import { MongoClient } from "mongodb";
 
-const PING_TTL_MS = 30_000;
-
 type GlobalMongo = typeof globalThis & {
   __greenCycleMongoClient?: MongoClient;
-  __greenCycleMongoConnectPromise?: Promise<MongoClient>;
+  __greenCycleMongoResetPromise?: Promise<void>;
+  __greenCycleAuth?: unknown;
 };
 
 const globalForMongo = globalThis as GlobalMongo;
@@ -17,39 +16,37 @@ export function getMongoClient(uri: string): MongoClient {
       serverSelectionTimeoutMS: 5000,
       connectTimeoutMS: 10_000,
       maxPoolSize: 5,
+      maxIdleTimeMS: 60_000,
     });
   }
-
   return globalForMongo.__greenCycleMongoClient;
 }
 
 export async function ensureMongoConnected(uri: string): Promise<MongoClient> {
   const client = getMongoClient(uri);
+  // Ping on every call (no TTL) so a closed/stale client is detected before use.
+  await client.db("admin").command({ ping: 1 });
+  lastPingAt = Date.now();
+  return client;
+}
 
-  if (lastPingAt > 0 && Date.now() - lastPingAt < PING_TTL_MS) {
-    return client;
-  }
-
-  if (!globalForMongo.__greenCycleMongoConnectPromise) {
-    globalForMongo.__greenCycleMongoConnectPromise = (async () => {
-      try {
-        await client.db("admin").command({ ping: 1 });
-        lastPingAt = Date.now();
-        return client;
-      } catch {
-        // Same-client reconnect: keep the existing MongoClient object so
-        // Better Auth's adapter (bound at creation) remains valid.
-        await client.connect();
-        await client.db("admin").command({ ping: 1 });
-        lastPingAt = Date.now();
-        return client;
-      }
-    })().catch((error) => {
-      globalForMongo.__greenCycleMongoConnectPromise = undefined;
+export async function resetMongoClient(): Promise<void> {
+  if (!globalForMongo.__greenCycleMongoResetPromise) {
+    globalForMongo.__greenCycleMongoResetPromise = (async () => {
+      const client = globalForMongo.__greenCycleMongoClient;
+      globalForMongo.__greenCycleMongoClient = undefined;
+      globalForMongo.__greenCycleAuth = undefined;
       lastPingAt = 0;
-      throw error;
+      if (client) {
+        try {
+          await client.close();
+        } catch {
+          // best-effort close; ignore close errors
+        }
+      }
+    })().finally(() => {
+      globalForMongo.__greenCycleMongoResetPromise = undefined;
     });
   }
-
-  return globalForMongo.__greenCycleMongoConnectPromise;
+  return globalForMongo.__greenCycleMongoResetPromise;
 }

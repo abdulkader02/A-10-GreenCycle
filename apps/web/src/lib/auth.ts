@@ -3,17 +3,25 @@ import { getAuthEnv } from "./auth-env";
 import { createMongoAuth } from "./auth-factory";
 import { getMongoClient } from "./mongo-client";
 
-function createAuth() {
-  const env = getAuthEnv();
-  const client = getMongoClient(env.MONGODB_URI);
-  return createMongoAuth(env, client);
-}
+type GreenCycleAuth = ReturnType<typeof createMongoAuth>;
 
-type GreenCycleAuth = ReturnType<typeof createAuth>;
+export type auth = GreenCycleAuth;
 
-const globalForAuth = globalThis as typeof globalThis & {
+type GlobalAuth = typeof globalThis & {
   __greenCycleAuth?: GreenCycleAuth;
 };
 
-export const auth: GreenCycleAuth =
-  globalForAuth.__greenCycleAuth ?? (globalForAuth.__greenCycleAuth = createAuth());
+const globalForAuth = globalThis as GlobalAuth;
+
+export function getAuth(): GreenCycleAuth {
+  if (!globalForAuth.__greenCycleAuth) {
+    const env = getAuthEnv();
+    const client = getMongoClient(env.MONGODB_URI);
+    globalForAuth.__greenCycleAuth = createMongoAuth(env, client);
+  }
+  return globalForAuth.__greenCycleAuth;
+}
+
+export function resetAuth(): void {
+  globalForAuth.__greenCycleAuth = undefined;
+}

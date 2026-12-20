@@ -1,11 +1,12 @@
 import "server-only";
 import { headers } from "next/headers";
 import { getWebEnv } from "./env";
-import { auth } from "./auth";
+import { getAuth } from "./auth";
+import { withMongoRetry } from "./auth-runtime";
 
 export async function adminApiFetch<T>(path: string): Promise<T> {
   const base = getWebEnv().NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
-  const tokenResult = await auth.api.getToken({ headers: await headers() });
+  const tokenResult = await withMongoRetry(async () => getAuth().api.getToken({ headers: await headers() }));
   const token = (tokenResult as { token?: string } | null)?.token;
   if (!token) throw new Error("Missing admin token");
 

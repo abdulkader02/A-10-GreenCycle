@@ -1,10 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Leaf } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { CompleteProfileForm } from "@/features/auth/components/complete-profile-form";
-import { auth } from "@/lib/auth";
+import { getServerSession } from "@/lib/auth-guard";
 import { roleHomePath, safeNextPath } from "@/lib/auth-redirect";
 
 export const metadata: Metadata = {
@@ -18,7 +17,7 @@ interface CompleteProfilePageProps {
 export default async function CompleteProfilePage({ searchParams }: CompleteProfilePageProps) {
   const params = await searchParams;
   const rawNext = typeof params.next === "string" ? params.next : null;
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await getServerSession();
 
   if (!session) {
     redirect("/login?next=%2Fcomplete-profile");

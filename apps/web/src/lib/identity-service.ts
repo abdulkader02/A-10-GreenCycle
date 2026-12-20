@@ -1,8 +1,8 @@
 import "server-only";
 
 import type { UpdateProfileInput } from "@greencycle/shared";
+import { getAuth } from "./auth";
 import { getAuthEnv } from "./auth-env";
-import { createMongoAuth } from "./auth-factory";
 import { createIdentityAdminService } from "./identity-admin";
 import type {
   IdentityAdminStore,
@@ -15,7 +15,7 @@ import { ensureMongoConnected } from "./mongo-client";
 async function getIdentityDeps() {
   const env = getAuthEnv();
   const client = await ensureMongoConnected(env.MONGODB_URI);
-  const auth = createMongoAuth(env, client);
+  const auth = getAuth();
   const store = createMongoIdentityStore(client.db(env.MONGODB_DB));
   return { auth, store };
 }
