@@ -17,6 +17,7 @@ const dashboardByRole: Record<Role, string> = {
 const profileByRole: Partial<Record<Role, string>> = {
   customer: "/dashboard/profile",
   operator: "/operator/profile",
+  admin: "/admin/profile",
 };
 
 export function SiteNavbarUserMenu({ name, role }: { name: string; role: Role }) {
