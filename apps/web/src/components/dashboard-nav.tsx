@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, ClipboardList, CreditCard, LayoutDashboard, MapPinned, Menu, PlusCircle, Recycle, Shapes, UserCircle2 } from "lucide-react";
+import { Bell, ClipboardList, CreditCard, LayoutDashboard, MapPinned, Menu, PlusCircle, Recycle, Shapes, UserCircle2, Users } from "lucide-react";
 import { NotificationBadge } from "@/components/notification-badge";
 
-type NavIconName = "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling";
+type NavIconName = "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling" | "operators";
 
 export type DashboardNavItem = {
   href: string;
@@ -21,6 +21,7 @@ function isActive(pathname: string, href: string, overviewHrefs: string[]) {
 
 function NavIcon({ name }: { name: NavIconName }) {
   if (name === "profile") return <UserCircle2 className="h-4 w-4" aria-hidden="true" />;
+  if (name === "operators") return <Users className="h-4 w-4" aria-hidden="true" />;
   if (name === "categories") return <Shapes className="h-4 w-4" aria-hidden="true" />;
   if (name === "areas") return <MapPinned className="h-4 w-4" aria-hidden="true" />;
   if (name === "centers") return <Recycle className="h-4 w-4" aria-hidden="true" />;

@@ -37,9 +37,9 @@ const NAV_ITEMS: Record<DashboardRole, DashboardNavItem[]> = {
     { href: "/admin/categories", label: "Categories", icon: "categories" },
     { href: "/admin/areas", label: "Service Areas", icon: "areas" },
     { href: "/admin/recycling-centers", label: "Recycling Centers", icon: "centers" },
-    { href: "/admin/operators", label: "Operators", icon: "profile" },
+    { href: "/admin/operators", label: "Operators", icon: "operators" },
     { href: "/admin/notifications", label: "Notifications", icon: "notifications" },
-    { href: "/admin/profile", label: "Profile", icon: "request" },
+    { href: "/admin/profile", label: "Profile", icon: "profile" },
   ],
 };
 
