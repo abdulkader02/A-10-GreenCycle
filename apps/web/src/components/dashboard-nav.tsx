@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
-import { Bell, ClipboardList, LayoutDashboard, MapPinned, Menu, PlusCircle, Recycle, Shapes, UserCircle2 } from "lucide-react";
+import { Bell, ClipboardList, CreditCard, LayoutDashboard, MapPinned, Menu, PlusCircle, Recycle, Shapes, UserCircle2 } from "lucide-react";
 import { NotificationBadge } from "@/components/notification-badge";
 
 type NavIconName = "dashboard" | "profile" | "categories" | "areas" | "centers" | "request" | "requests" | "notifications" | "payments" | "recycling";
@@ -27,7 +27,7 @@ function NavIcon({ name }: { name: NavIconName }) {
   if (name === "request") return <PlusCircle className="h-4 w-4" aria-hidden="true" />;
   if (name === "requests") return <ClipboardList className="h-4 w-4" aria-hidden="true" />;
   if (name === "notifications") return <Bell className="h-4 w-4" aria-hidden="true" />;
-  if (name === "payments") return <span className="inline-flex h-4 w-4 items-center justify-center text-[11px] font-bold" aria-hidden="true">৳</span>;
+  if (name === "payments") return <CreditCard className="h-4 w-4 shrink-0" aria-hidden="true" />;
   if (name === "recycling") return <Recycle className="h-4 w-4" aria-hidden="true" />;
   return <LayoutDashboard className="h-4 w-4" aria-hidden="true" />;
 }
