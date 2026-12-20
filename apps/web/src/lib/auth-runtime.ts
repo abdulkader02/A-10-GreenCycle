@@ -3,15 +3,28 @@ import { resetAuth } from "./auth";
 import { resetMongoClient } from "./mongo-client";
 
 function isMongoConnectionStateError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const name = "name" in error ? String((error as { name?: unknown }).name ?? "") : "";
-  const message = "message" in error ? String((error as { message?: unknown }).message ?? "") : "";
-  return (
-    name === "MongoTopologyClosedError" ||
-    name === "MongoNotConnectedError" ||
-    message.includes("Topology is closed") ||
-    message.includes("Client must be connected before running operations")
-  );
+  let current: unknown = error;
+  const seen = new Set<object>();
+
+  for (let depth = 0; depth < 5 && current && typeof current === "object"; depth += 1) {
+    if (seen.has(current)) return false;
+    seen.add(current);
+
+    const name = "name" in current ? String((current as { name?: unknown }).name ?? "") : "";
+    const message = "message" in current ? String((current as { message?: unknown }).message ?? "") : "";
+    if (
+      name === "MongoTopologyClosedError" ||
+      name === "MongoNotConnectedError" ||
+      message.includes("Topology is closed") ||
+      message.includes("Client must be connected before running operations")
+    ) {
+      return true;
+    }
+
+    current = "cause" in current ? (current as { cause?: unknown }).cause : undefined;
+  }
+
+  return false;
 }
 
 function errorName(error: unknown): string {

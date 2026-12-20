@@ -97,4 +97,57 @@ describe("withMongoRetry", () => {
     expect(resetMongoClientMock).not.toHaveBeenCalled();
     expect(resetAuthMock).not.toHaveBeenCalled();
   });
+
+  it("retries when cause is MongoTopologyClosedError (wrapped outer error)", async () => {
+    const { withMongoRetry } = await import("../src/lib/auth-runtime");
+    const cause = Object.assign(new Error("Topology is closed"), { name: "MongoTopologyClosedError" });
+    const err = new Error("APIError: Failed to get session", { cause });
+    const op = vi.fn().mockRejectedValueOnce(err).mockResolvedValueOnce("ok");
+
+    const result = await withMongoRetry(op);
+
+    expect(result).toBe("ok");
+    expect(op).toHaveBeenCalledTimes(2);
+    expect(resetMongoClientMock).toHaveBeenCalledTimes(1);
+    expect(resetAuthMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries when matching error is nested two levels deep in cause chain", async () => {
+    const { withMongoRetry } = await import("../src/lib/auth-runtime");
+    const deepCause = Object.assign(new Error("Topology is closed"), { name: "MongoTopologyClosedError" });
+    const mid = new Error("db failed", { cause: deepCause });
+    const err = new Error("outer wrapper", { cause: mid });
+    const op = vi.fn().mockRejectedValueOnce(err).mockResolvedValueOnce("ok");
+
+    const result = await withMongoRetry(op);
+
+    expect(result).toBe("ok");
+    expect(op).toHaveBeenCalledTimes(2);
+    expect(resetMongoClientMock).toHaveBeenCalledTimes(1);
+    expect(resetAuthMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry when cause chain contains only non-matching errors", async () => {
+    const { withMongoRetry } = await import("../src/lib/auth-runtime");
+    const cause = new TypeError("bad type");
+    const err = new Error("wrapper", { cause });
+    const op = vi.fn().mockRejectedValueOnce(err);
+
+    await expect(withMongoRetry(op)).rejects.toBe(err);
+    expect(op).toHaveBeenCalledTimes(1);
+    expect(resetMongoClientMock).not.toHaveBeenCalled();
+    expect(resetAuthMock).not.toHaveBeenCalled();
+  });
+
+  it("does not loop forever on cyclic cause chain", async () => {
+    const { withMongoRetry } = await import("../src/lib/auth-runtime");
+    const err = new Error("loop") as Error & { cause?: unknown };
+    err.cause = err;
+    const op = vi.fn().mockRejectedValueOnce(err);
+
+    await expect(withMongoRetry(op)).rejects.toBe(err);
+    expect(op).toHaveBeenCalledTimes(1);
+    expect(resetMongoClientMock).not.toHaveBeenCalled();
+    expect(resetAuthMock).not.toHaveBeenCalled();
+  });
 });
