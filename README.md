@@ -126,6 +126,11 @@ npm --workspace=@greencycle/web run bootstrap:admin
 - **Operator:** sign in as Admin, open the Admin dashboard Operators page, and create the operator account. Set the operator's password via the Admin dashboard (or the operator creation flow) and share it securely outside the repo.
 - **Passwords:** no real or example passwords are stored in this README or repo. Use your own passwords and rotate/change them as needed.
 
+## Implementation notes
+
+- Image hosting uses ImgBB, an allowed alternative to Cloudinary as stated in the assignment.
+- Animations use CSS transitions via Tailwind; Motion (Framer Motion) is not used.
+
 ## Submission
 
 - **Live web URL:** https://greencycle-client.vercel.app
