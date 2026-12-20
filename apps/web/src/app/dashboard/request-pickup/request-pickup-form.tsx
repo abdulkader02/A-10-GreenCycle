@@ -55,6 +55,10 @@ export function RequestPickupForm() {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [items, setItems] = useState<ItemForm[]>([]);
 
+  const [categorySearch, setCategorySearch] = useState("");
+  const [categoryPage, setCategoryPage] = useState(1);
+  const CATEGORIES_PER_PAGE = 9;
+
   const [areaId, setAreaId] = useState("");
   const [address, setAddress] = useState("");
   const [preferredDate, setPreferredDate] = useState("");
@@ -87,6 +91,16 @@ export function RequestPickupForm() {
   }, []);
 
   const selectedIds = useMemo(() => new Set(items.map((it) => it.categoryId)), [items]);
+
+  const filteredCategories = useMemo(() => {
+    const q = categorySearch.trim().toLowerCase();
+    if (!q) return categories;
+    return categories.filter((c) => c.name.toLowerCase().includes(q));
+  }, [categories, categorySearch]);
+
+  const totalCategoryPages = Math.max(1, Math.ceil(filteredCategories.length / CATEGORIES_PER_PAGE));
+  const safeCategoryPage = Math.min(categoryPage, totalCategoryPages);
+  const visibleCategories = filteredCategories.slice((safeCategoryPage - 1) * CATEGORIES_PER_PAGE, safeCategoryPage * CATEGORIES_PER_PAGE);
 
   function isValidWeight(value: string) {
     const w = Number(value);
@@ -281,35 +295,60 @@ export function RequestPickupForm() {
             <p className="text-sm text-slate-600">Select one or more waste categories for this pickup request.</p>
           </CardHeader>
           <CardContent className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              {categories.map((c) => {
-                const selected = selectedIds.has(c.id);
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => toggleCategory(c.id)}
-                    className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"}`}
-                    aria-pressed={selected}
-                  >
-                    <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${selected ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-transparent"}`} aria-hidden="true">✓</span>
-                    {c.imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-md border border-slate-200 object-cover" />
-                    ) : (
-                      <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-500" aria-hidden="true">
-                        {(c.name || "?").slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium text-slate-900">{c.name}</span>
-                      {c.description ? <span className="mt-0.5 block line-clamp-2 text-xs text-slate-600">{c.description}</span> : null}
-                      <span className="mt-1 block text-xs font-medium text-emerald-700">{formatBdtFromMinor(c.pricePerKgMinor)}/kg</span>
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="space-y-1">
+              <Label htmlFor="category-search">Search categories</Label>
+              <Input
+                id="category-search"
+                value={categorySearch}
+                onChange={(e) => { setCategorySearch(e.target.value); setCategoryPage(1); }}
+                placeholder="Search by category name"
+                className="w-full"
+              />
             </div>
+
+            {filteredCategories.length === 0 ? (
+              <p className="text-sm text-slate-600">No categories match your search.</p>
+            ) : (
+              <>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {visibleCategories.map((c) => {
+                    const selected = selectedIds.has(c.id);
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => toggleCategory(c.id)}
+                        className={`flex items-start gap-3 rounded-lg border p-3 text-left transition-colors ${selected ? "border-emerald-500 bg-emerald-50 ring-1 ring-emerald-500" : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"}`}
+                        aria-pressed={selected}
+                      >
+                        <span className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border text-xs font-bold ${selected ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-transparent"}`} aria-hidden="true">✓</span>
+                        {c.imageUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={c.imageUrl} alt="" className="h-12 w-12 shrink-0 rounded-md border border-slate-200 object-cover" />
+                        ) : (
+                          <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-100 text-xs font-semibold text-slate-500" aria-hidden="true">
+                            {(c.name || "?").slice(0, 1).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium text-slate-900">{c.name}</span>
+                          {c.description ? <span className="mt-0.5 block line-clamp-2 text-xs text-slate-600">{c.description}</span> : null}
+                          <span className="mt-1 block text-xs font-medium text-emerald-700">{formatBdtFromMinor(c.pricePerKgMinor)}/kg</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-slate-600">Page {safeCategoryPage} of {totalCategoryPages}</p>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" onClick={() => setCategoryPage((p) => Math.max(1, p - 1))} disabled={safeCategoryPage <= 1}>Previous</Button>
+                    <Button type="button" variant="outline" onClick={() => setCategoryPage((p) => Math.min(totalCategoryPages, p + 1))} disabled={safeCategoryPage >= totalCategoryPages}>Next</Button>
+                  </div>
+                </div>
+              </>
+            )}
 
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-4">
               <p className="text-sm text-slate-600">{items.length} categor{items.length === 1 ? "y" : "ies"} selected</p>
