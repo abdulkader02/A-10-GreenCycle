@@ -95,7 +95,7 @@ export function OperatorRequestDetailClient({ id }: { id: string }) {
 
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(null); setNotice(null);
-    try { await action(); await load(); } catch (e) { setError(e instanceof ApiClientError ? e.message : "Action failed."); }
+    try { await action(); await load(); } catch (e) { setError(e instanceof Error && e.message ? e.message : "Action failed."); }
     finally { setBusy(false); }
   }
 
